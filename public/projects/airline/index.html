@@ -137,6 +137,9 @@ details summary{cursor:pointer;font-size:13.5px;color:var(--muted);padding-block
 .chip .num{color:var(--muted);font-size:12px}
 .chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 .chip[aria-pressed="true"] .num{color:var(--accent-ink)}
+.cstrip{display:flex;flex-direction:row-reverse;height:10px;border-radius:5px;overflow:hidden;gap:2px;background:var(--card)}
+.cstrip i{display:block;height:100%}
+.ctab td,.ctab th{padding:5px 6px}
 /* sheet */
 .scrim{position:fixed;inset:0;background:rgb(8 16 26 / .42);z-index:20}
 .sheet{position:fixed;left:0;right:0;bottom:0;z-index:21;background:var(--card);border-top:1px solid var(--rule);border-radius:16px 16px 0 0;max-height:86vh;overflow-y:auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:12px calc(20px + env(safe-area-inset-bottom,0px));box-shadow:0 -10px 30px rgb(0 0 0 / .2);display:flex;flex-direction:column;gap:14px}
@@ -192,6 +195,8 @@ const CITY_DATA=[
 ['LON','London',51.5,-0.13,10,3],['MAN','Manchester',53.48,-2.24,5,1],['BHX','Birmingham',52.48,-1.9,4,0,'l'],['EDI','Edinburgh',55.95,-3.19,3,2],['GLA','Glasgow',55.86,-4.25,3,1,'l']];
 const CITIES=CITY_DATA.map(([id,name,lat,lon,size,tour,anc])=>({id,name,lat,lon,size,tour,anc:anc||'r'}));
 const CI=Object.fromEntries(CITIES.map(c=>[c.id,c]));
+const BIZ={YHZ:1,YUL:2,YOW:2,YYZ:3,YWG:1,YYC:2,YVR:2,SEA:2,SFO:3,LAX:2,LAS:0,PHX:1,DEN:1,DFW:2,IAH:2,MSY:0,ORD:3,MSP:2,DTW:2,STL:1,ATL:2,MIA:1,NYC:3,BOS:3,WAS:3,PHL:2,MEX:2,MTY:2,NAS:0,SJU:0,LON:3,MAN:2,BHX:2,EDI:1,GLA:1};
+CITIES.forEach(c=>c.biz=BIZ[c.id]??1);
 const CTRY={YHZ:'CA',YUL:'CA',YOW:'CA',YYZ:'CA',YWG:'CA',YYC:'CA',YVR:'CA',MEX:'MX',MTY:'MX',NAS:'BS',LON:'GB',MAN:'GB',BHX:'GB',EDI:'GB',GLA:'GB'};
 const CAPF={LON:0.6};
 const ctry=c=>CTRY[c]||'US';
@@ -308,6 +313,25 @@ function baseDemand(a,b,t){const A=CI[a],B=CI[b],d=km(a,b);let D=24*A.size*B.siz
 const spF=P=>Math.min(1.3,Math.pow(P.speed/850,0.4));
 const newF=P=>1+(P.from-1985)*0.006;
 const grounded=(P,t)=>!!P.ground&&t>=P.ground[0]&&t<=P.ground[1];
+const CABS=['F','J','W','E'],CAB_NAME={F:'First',J:'Business',W:'Premium economy',E:'Economy'},CAB_SPACE={F:5,J:3,W:1.5,E:1},CAB_EL={F:.4,J:.5,W:.9,E:1.1};
+const LAYOUTS={Y:{name:'All-economy',sp:{},svc:1},C2:{name:'Two-class',sp:{J:.22},svc:1.03},C3:{name:'Three-class',sp:{W:.14,J:.26},svc:1.06},C4:{name:'Four-class',sp:{F:.08,W:.12,J:.26},svc:1.1}};
+const LAY_KEYS=['Y','C2','C3','C4'],PE_T=32,FIRST_MIN=5000,REFIT=0.03;
+const isWide=P=>/Widebody|Jumbo|Superjumbo/.test(P.kind);
+function layoutWhy(P,d,k){if(k==='C2'&&['crj2','q400'].includes(P.id))return `The ${P.name} is too small for a premium cabin.`;
+  if(k==='C3'&&P.seats<130)return `Three-class needs an aircraft with at least 130 seats.`;if(k==='C3'&&d<1500)return `Three-class needs a route of at least 1,500 km.`;
+  if(k==='C4'&&!isWide(P))return `First class needs a widebody aircraft.`;if(k==='C4'&&d<FIRST_MIN)return `First class needs a route of at least ${FIRST_MIN.toLocaleString('en-US')} km. This one is ${d.toLocaleString('en-US')} km.`;return null;}
+const layoutsFor=(P,d)=>LAY_KEYS.filter(k=>!layoutWhy(P,d,k));
+function defaultLayout(P,d){const o=layoutsFor(P,d);return isWide(P)&&d>=3000&&o.includes('C3')?'C3':d>=800&&o.includes('C2')?'C2':'Y';}
+function seatsOf(P,lay,t){const sp=LAYOUTS[lay||'Y'].sp,out={F:0,J:0,W:0,E:0};let used=0;for(const k of ['F','J','W']){const sh=sp[k]||0;if(!sh||(k==='W'&&t<PE_T))continue;out[k]=Math.floor(P.seats*sh/CAB_SPACE[k]);used+=out[k]*CAB_SPACE[k];}out.E=Math.max(0,Math.round(P.seats-used));return out;}
+const totSeats=x=>x.F+x.J+x.W+x.E;
+const distF=d=>clamp((d-500)/5000,0,1);
+function cabMult(k,d){const f=distF(d);return k==='E'?1:k==='W'?1.6:k==='J'?2+2*f:(2+2*f)*1.6;}
+function cabShares(a,b,t){const d=km(a,b),bi=(CI[a].biz+CI[b].biz)/6,f=distF(d),pm=Math.pow(globalMult(t),0.8);const J=(0.03+0.09*bi)*(0.4+0.6*f)*pm,F=d>=FIRST_MIN?J*0.15:0,W=t>=PE_T?0.04+0.05*f:0;return{F,J,W,E:Math.max(0,1-F-J-W)};}
+const fpOf=(r,k)=>k==='E'?r.fp:((r.cfp&&r.cfp[k])||100);
+const entOf=(al,r)=>({al,plane:r.plane,freq:r.freq,fp:r.fp,layout:r.layout,cfp:r.cfp,refit:r.refitQ});
+const seatLine=x=>CABS.filter(k=>x[k]>0).map(k=>`${CAB_NAME[k]} ${x[k]}`).join(' · ')+` · ${totSeats(x)} seats`;
+function cabinStrip(P,lay,t){const x=seatsOf(P,lay,t);const segs=CABS.filter(k=>x[k]>0).map(k=>({k,w:x[k]*CAB_SPACE[k]/P.seats*100}));const col={F:'var(--ink)',J:'var(--accent)',W:'var(--accent-soft)',E:'var(--rule)'};
+  return `<div class="cstrip" role="img" aria-label="${seatLine(x)}">${segs.map(g=>`<i style="width:${g.w.toFixed(1)}%;background:${col[g.k]}" title="${CAB_NAME[g.k]}"></i>`).join('')}</div><span class="muted" style="font-size:12.5px">Front to back: ${seatLine(x)}</span>`;}
 const officeFee=c=>3+0.5*CI[c].size;
 const isGate=(al,c)=>c===al.hq||(al.hubs||[]).includes(c);
 const gates=al=>[al.hq,...(al.hubs||[])];
@@ -319,20 +343,20 @@ function routeRule(al,a,b){const ca=ctry(a),cb=ctry(b),h=al.home,[hn,ha]=NATION[
   return null;}
 function hubMsg(al){const m=maxHubs(G.t),nx=(Math.floor(G.t/12)+1)*12;return `Hubs: ${al.hubs.length} of ${m} unlocked${nx<END_T?`, next unlocks ${qLabel(nx)}`:''}.`+(al.hubs.length<m?` Open one from a city card in ${NATION[al.home][0]}.`:'');}
 function openHub(al,c){al.cash-=hubCost(c);al.hubs.push(c);al.rel[c]=Math.max(al.rel[c]||0,60);}
-function migrate(g){if(g){g.capBonus=g.capBonus||{};g.lastCap=g.lastCap||{};}if(g)g.airlines.forEach(al=>{al.leases=al.leases||[];al.terms=al.terms||{};if(al.negs==null)al.negs=2;al.bids=al.bids||[];if(!al.rel){al.rel={};for(const c in al.slots)al.rel[c]=c===al.hq?80:40;}al.home=al.home||ctry(al.hq);al.hubs=al.hubs||[];al.fin=al.fin||[];});return g;}
+function migrate(g){if(g){g.capBonus=g.capBonus||{};g.lastCap=g.lastCap||{};}if(g)g.airlines.forEach(al=>{al.leases=al.leases||[];al.terms=al.terms||{};for(const r of al.routes){if(!r.layout)r.layout=defaultLayout(PI[r.plane],km(r.a,r.b));if(!r.cfp)r.cfp={W:100,J:100,F:100};}if(al.negs==null)al.negs=2;al.bids=al.bids||[];if(!al.rel){al.rel={};for(const c in al.slots)al.rel[c]=c===al.hq?80:40;}al.home=al.home||ctry(al.hq);al.hubs=al.hubs||[];al.fin=al.fin||[];});return g;}
 const maxTrips=(P,d,turn=0.75)=>Math.max(1,Math.floor(70/(2*(d/P.speed+turn))));
 const TSTAGES=[
  {k:'pier',name:'New pier',cost:c=>20+4*CI[c].size,desc:'Adds 8 slots to the airport, 4 of them yours. You then get 2 free slots every time the airport adds capacity. Your slot fees here drop 50%, and your negotiators get a home advantage.'},
  {k:'conn',name:'Connecting terminal',cost:c=>30+4*CI[c].size,desc:'35% more connecting passengers through here, and travellers accept longer detours.'},
  {k:'wide',name:'Widebody gates',cost:c=>40+5*CI[c].size,desc:'Faster turnarounds, so planes fly more round trips a week on routes from here. Required for the Airbus A380.'},
- {k:'lounge',name:'Premium lounges',cost:c=>25+3*CI[c].size,desc:'Your flights from here win 12% more passengers against rivals.'},
+ {k:'lounge',name:'Premium lounges',cost:c=>25+3*CI[c].size,desc:'Premium passengers prefer you: your premium cabins on flights from here win 25% more passengers against rivals, and economy 3% more.'},
  {k:'precl',name:'US preclearance',cost:c=>35+3*CI[c].size,ca:1,desc:'Passengers clear US customs before boarding. 15% more passengers on your US routes from here, and 40% more connections to the US.'}];
 const stagesFor=c=>TSTAGES.filter(st=>!st.ca||ctry(c)==='CA');
 const tstage=(al,c)=>al.terms&&al.terms[c]?al.terms[c].stage:0;
 const hasT=(al,c,k)=>{const i=stagesFor(c).findIndex(st=>st.k===k);return i>=0&&tstage(al,c)>i;};
 const tBuilding=c=>G.airlines.some(al=>al.terms&&al.terms[c]&&al.terms[c].build);
 function buildTerminal(al,c){const T=al.terms[c]||(al.terms[c]={stage:0,build:null,spent:0}),st=stagesFor(c)[T.stage];if(!st||T.build||!isGate(al,c))return false;const cost=st.cost(c);if(al.cash<cost)return false;al.cash-=cost;T.spent+=cost;T.build={done:G.t+2};return true;}
-const loungeF=(al,a,b)=>hasT(al,a,'lounge')||hasT(al,b,'lounge')?1.12:1;
+const loungeF=(al,a,b,k)=>hasT(al,a,'lounge')||hasT(al,b,'lounge')?(k&&k!=='E'?1.25:1.03):1;
 const preclF=(al,a,b)=>(hasT(al,a,'precl')&&ctry(b)==='US')||(hasT(al,b,'precl')&&ctry(a)==='US')?1.15:1;
 const available=(P,t)=>{const y=yearOf(t);return y>=P.from&&y<=P.to;};
 const cityCap=c=>Math.round((6+CI[c].size*6)*(CAPF[c]||1)*(1+(G?G.t:0)/60))+(G&&G.capBonus&&G.capBonus[c]||0);
@@ -360,24 +384,33 @@ const rankOf=al=>ranking().findIndex(x=>x.al===al)+1;
 /* ---------- market simulation ---------- */
 function entriesFor(a,b,excl){const k=pairKey(a,b),out=[];G.airlines.forEach((al,i)=>{if(al.out)return;for(const r of al.routes)if(r.id!==excl&&pairKey(r.a,r.b)===k)out.push({al,i,r});});return out;}
 function simMarket(a,b,t,ents){
-  const d=km(a,b),r=refFare(d),D0=baseDemand(a,b,t),n=ents.length,att=[],cap=[],fare=[];let sA=0,sAF=0;
-  ents.forEach((e,i)=>{const P=PI[e.plane],g=grounded(P,t);fare[i]=r*e.fp/100;cap[i]=g?0:e.freq*P.seats;att[i]=g?0:Math.pow(100/e.fp,2.2)*spF(P)*newF(P)*(e.al.rep||1)*loungeF(e.al,a,b)*Math.sqrt(e.freq);sA+=att[i];sAF+=att[i]*fare[i];});
-  const D=sA?D0*Math.pow(r/(sAF/sA),1.1):0, pax=new Array(n).fill(0);let spill=0;
-  for(let i=0;i<n&&sA;i++){const want=D*att[i]/sA*preclF(ents[i].al,a,b);pax[i]=Math.min(cap[i],want);spill+=Math.max(0,want-cap[i]);}
-  spill*=0.6;let sS=0;for(let i=0;i<n;i++)if(pax[i]<cap[i])sS+=att[i];
-  if(spill>0&&sS>0)for(let i=0;i<n;i++)if(pax[i]<cap[i])pax[i]=Math.min(cap[i],pax[i]+spill*att[i]/sS);
-  return ents.map((e,i)=>({pax:pax[i],cap:cap[i],fare:fare[i],d,D}));
+  const d=km(a,b),r=refFare(d),D0=baseDemand(a,b,t),sh=cabShares(a,b,t);
+  const res=ents.map(()=>({pax:0,cap:0,rev:0,cab:{}}));
+  const seats=ents.map(e=>{const P=PI[e.plane],m=grounded(P,t)?0:e.freq*(e.refit===t?0.5:1),x=seatsOf(P,e.layout,t);return {F:x.F*m,J:x.J*m,W:x.W*m,E:x.E*m};});
+  let carry=0;
+  for(const k of CABS){const idx=[],att=[],fare=[];let sA=0,sAF=0;
+    ents.forEach((e,i)=>{res[i].cab[k]={cap:seats[i][k],pax:0};res[i].cap+=seats[i][k];if(seats[i][k]<=0)return;const P=PI[e.plane],fpk=fpOf(e,k);
+      fare[i]=r*cabMult(k,d)*fpk/100;att[i]=Math.pow(100/fpk,2.2)*spF(P)*newF(P)*(e.al.rep||1)*loungeF(e.al,a,b,k)*Math.sqrt(e.freq);sA+=att[i];sAF+=att[i]*fare[i];idx.push(i);});
+    const want0=D0*sh[k]+carry;carry=0;
+    if(!idx.length){if(k!=='E')carry=want0*0.6;continue;}
+    const Dk=want0*Math.pow(r*cabMult(k,d)/(sAF/sA),CAB_EL[k]);let spill=0,served=0;
+    for(const i of idx){const w=Dk*att[i]/sA*preclF(ents[i].al,a,b),p=Math.min(seats[i][k],w);res[i].cab[k].pax=p;spill+=w-p;}
+    spill*=0.6;let sS=0;for(const i of idx)if(res[i].cab[k].pax<seats[i][k])sS+=att[i];
+    if(spill>0&&sS>0)for(const i of idx){const c=res[i].cab[k];if(c.pax<seats[i][k])c.pax=Math.min(seats[i][k],c.pax+spill*att[i]/sS);}
+    for(const i of idx){const c=res[i].cab[k];c.fare=fare[i];res[i].rev+=c.pax*fare[i];res[i].pax+=c.pax;served+=c.pax;}
+    if(k!=='E')carry=Math.max(0,Dk-served)*0.5;}
+  return res.map((x,i)=>({...x,fare:r*ents[i].fp/100,d,D:D0}));
 }
-function econ(P,freq,planes,m,t,rate){const rev=m.pax*2*m.fare*13/1e6,op=grounded(P,t)?0:freq*2*13*P.cpk*m.d*fuelMult(t)/1e6,up=planes*P.price*(rate??UPK);return{pax:m.pax,cap:m.cap,lf:m.cap?m.pax/m.cap:0,rev,op,up,profit:rev-op-up,fare:m.fare,demand:m.D};}
-function estimate(al,inp,plan){const ents=entriesFor(inp.a,inp.b,inp.routeId).map(x=>({al:x.al,plane:x.r.plane,freq:x.r.freq,fp:x.r.fp}));ents.push({al,plane:inp.plane,freq:inp.freq,fp:inp.fp});const res=simMarket(inp.a,inp.b,G.t,ents);return econ(PI[inp.plane],inp.freq,plan.need,res[res.length-1],G.t);}
+function econ(P,freq,planes,m,t,rate,lay){const rev=m.rev*2*13/1e6,op=grounded(P,t)?0:freq*2*13*P.cpk*m.d*fuelMult(t)*LAYOUTS[lay||'Y'].svc/1e6,up=planes*P.price*(rate??UPK);return{pax:m.pax,cap:m.cap,lf:m.cap?m.pax/m.cap:0,rev,op,up,profit:rev-op-up,fare:m.fare,demand:m.D,cab:m.cab};}
+function estimate(al,inp,plan){const ents=entriesFor(inp.a,inp.b,inp.routeId).map(x=>entOf(x.al,x.r));ents.push({al,plane:inp.plane,freq:inp.freq,fp:inp.fp,layout:plan.layout||inp.layout,cfp:inp.cfp});const res=simMarket(inp.a,inp.b,G.t,ents);return econ(PI[inp.plane],inp.freq,plan.need,res[res.length-1],G.t,undefined,plan.layout||inp.layout);}
 
 /* ---------- network simulation with connections ---------- */
 function simulateAll(t,extra){
   const rep=extra&&extra.replace,stats=new Map(),markets={},rlist=new Map();
   for(const al of G.airlines){if(al.out)continue;const rs=al.routes.filter(r=>r.id!==rep);if(extra&&extra.al===al&&extra.r)rs.push(extra.r);rlist.set(al,rs);
     for(const r of rs){const k=pairKey(r.a,r.b);(markets[k]||(markets[k]=[])).push({al,r});}}
-  for(const k in markets){const list=markets[k],[a,b]=k.split('-'),res=simMarket(a,b,t,list.map(x=>({al:x.al,plane:x.r.plane,freq:x.r.freq,fp:x.r.fp})));
-    list.forEach((x,j)=>{const e=econ(PI[x.r.plane],x.r.freq,x.r.planes,res[j],t,x.r.rate??planeRate(x.al,x.r.plane));stats.set(x.r,{...e,local:e.pax,conn:0,connRev:0,top:[]});});}
+  for(const k in markets){const list=markets[k],[a,b]=k.split('-'),res=simMarket(a,b,t,list.map(x=>entOf(x.al,x.r)));
+    list.forEach((x,j)=>{const e=econ(PI[x.r.plane],x.r.freq,x.r.planes,res[j],t,x.r.rate??planeRate(x.al,x.r.plane),x.r.layout);stats.set(x.r,{...e,local:e.pax,conn:0,connRev:0,top:[],cab:Object.fromEntries(CABS.map(k=>[k,{cap:e.cab[k].cap,local:e.cab[k].pax,conn:0}]))});});}
   const ods={};
   for(const [al,rs] of rlist){const flown=new Set(rs.map(r=>pairKey(r.a,r.b)));
     for(const h of gates(al)){const legs=rs.filter(r=>(r.a===h||r.b===h)&&!grounded(PI[r.plane],t));
@@ -390,17 +423,22 @@ function simulateAll(t,extra){
   for(const k in ods){const opts=ods[k],[x,y]=k.split('-'),pool=baseDemand(x,y,t)*(markets[k]?0.15:0.45),sA=opts.reduce((q,o)=>q+o.att,0);
     for(const o of opts)wants.push({o,w:pool*o.att/sA*Math.exp(-(o.ratio-1)*2.5)*o.boost});}
   wants.sort((p,q)=>q.w-p.w);
-  const flows=new Map();
-  for(const {o,w} of wants){const s1=stats.get(o.l1),s2=stats.get(o.l2),n=Math.min(w,s1.cap-s1.local-s1.conn,s2.cap-s2.local-s2.conn);if(n<1)continue;
-    const rev=n*2*refFare(o.d)*o.fp/100*0.85*13/1e6;
-    s1.conn+=n;s2.conn+=n;s1.connRev+=rev*o.d1/(o.d1+o.d2);s2.connRev+=rev*o.d2/(o.d1+o.d2);
-    const f={x:o.x,y:o.y,h:o.h,n};if(!flows.has(o.al))flows.set(o.al,[]);flows.get(o.al).push(f);s1.top.push(f);s2.top.push(f);}
+  const flows=new Map(),free=(st,c)=>st.cab[c].cap-st.cab[c].local-st.cab[c].conn,best=(st,k)=>{for(let i=CABS.indexOf(k);i<CABS.length;i++)if(st.cab[CABS[i]].cap>0)return CABS[i];return 'E';};
+  for(const {o,w} of wants){const s1=stats.get(o.l1),s2=stats.get(o.l2),sh=cabShares(o.x,o.y,t);let carry=0,tot=0,prem=0;
+    for(const k of CABS){const want=w*sh[k]+carry;carry=0;if(want<0.5)continue;
+      const c1=best(s1,k),c2=best(s2,k);let ret=1;
+      if(k!=='E'&&(c1!==k||c2!==k)){const dd=(c1!==k?o.d1:0)+(c2!==k?o.d2:0);ret=dd/(o.d1+o.d2)<=0.35?0.75:0.3;}
+      const n=Math.max(0,Math.min(want*ret,free(s1,c1),free(s2,c2)));
+      if(n>=0.5){s1.cab[c1].conn+=n;s2.cab[c2].conn+=n;s1.conn+=n;s2.conn+=n;tot+=n;if(c1!=='E'||c2!=='E')prem+=n;
+        const base=n*2*refFare(o.d)*0.85*13/1e6/(o.d1+o.d2);s1.connRev+=base*o.d1*cabMult(c1,o.d)*fpOf(o.l1,c1)/100;s2.connRev+=base*o.d2*cabMult(c2,o.d)*fpOf(o.l2,c2)/100;}
+      if(k!=='E')carry=Math.max(0,want-n)*0.5;}
+    if(tot<1)continue;const f={x:o.x,y:o.y,h:o.h,n:tot,prem};if(!flows.has(o.al))flows.set(o.al,[]);flows.get(o.al).push(f);s1.top.push(f);s2.top.push(f);}
   for(const v of stats.values()){v.pax=v.local+v.conn;v.lf=v.cap?v.pax/v.cap:0;v.rev+=v.connRev;v.profit+=v.connRev;}
   const own=new Map();for(const [al,rs] of rlist)own.set(al,rs.reduce((q,r)=>q+stats.get(r).profit,0));
   return {stats,flows,own};
 }
 const topFlows=(l,n)=>[...l].sort((p,q)=>q.n-p.n).slice(0,n).map(f=>({x:f.x,y:f.y,h:f.h,n:Math.round(f.n)}));
-function estimateFull(al,inp,plan){const hr={id:'__est',a:inp.a,b:inp.b,plane:inp.plane,planes:plan.need,freq:inp.freq,fp:inp.fp,rate:plan.need?(plan.useIdle*planeRate(al,inp.plane)+plan.buyPlanes*(plan.lease?LEASE:UPK))/plan.need:UPK};
+function estimateFull(al,inp,plan){const hr={id:'__est',a:inp.a,b:inp.b,plane:inp.plane,planes:plan.need,freq:inp.freq,fp:inp.fp,layout:plan.layout,cfp:inp.cfp,rate:plan.need?(plan.useIdle*planeRate(al,inp.plane)+plan.buyPlanes*(plan.lease?LEASE:UPK))/plan.need:UPK};
   const S1=simulateAll(G.t,{al,r:hr,replace:inp.routeId}),S0=simulateAll(G.t),e=S1.stats.get(hr);
   return {...e,net:S1.own.get(al)-S0.own.get(al),top:topFlows(e.top,3)};}
 function cityPax(al,c){let all=0;for(const r of al.routes)if(r.stats&&(r.a===c||r.b===c))all+=2*r.stats.pax;const conn=2*(al.flows&&al.flows.byHub?al.flows.byHub[c]||0:0);return{total:Math.max(0,all-conn),conn};}
@@ -419,11 +457,14 @@ function planRoute(al,inp,opt){
   if(!ex){const rr=routeRule(al,a,b);if(rr){out.err=rr;return out;}}
   if(plane==='a388'&&(!ex||ex.plane!==plane)&&!hasT(al,a,'wide')&&!hasT(al,b,'wide')){out.err='The A380 needs widebody gates. Build them at your HQ or a hub (terminal stage 3), then fly it from there.';return out;}
   out.trips=maxTrips(P,out.d,0.75-(hasT(al,a,'wide')?0.125:0)-(hasT(al,b,'wide')?0.125:0));out.need=Math.ceil(freq/out.trips);
+  const lay=inp.layout||(ex&&ex.plane===plane?ex.layout:null)||defaultLayout(P,out.d);out.layout=lay;
+  {const why=layoutWhy(P,out.d,lay);if(why){out.err=why;return out;}}
+  out.refitN=ex&&ex.plane===plane&&(ex.layout||'Y')!==lay?Math.min(ex.planes,out.need):0;
   const idleN=idle(al,plane)+(ex&&ex.plane===plane?ex.planes:0);
   out.buyPlanes=Math.max(0,out.need-idleN);out.useIdle=out.need-out.buyPlanes;
   const back=ex?ex.freq:0;out.freeA=freeAt(al,a)+back;out.freeB=freeAt(al,b)+back;
   out.shortA=Math.max(0,freq-out.freeA);out.shortB=Math.max(0,freq-out.freeB);
-  out.lease=inp.acq==='lease';out.cost=out.buyPlanes*P.price*(out.lease?LEASE:1);
+  out.lease=inp.acq==='lease';out.cost=out.buyPlanes*P.price*(out.lease?LEASE:1)+out.refitN*P.price*REFIT;
   if(out.buyPlanes>0&&!available(P,G.t))out.err=`${P.name} is out of production. You can only use ones you already own.`;
   else if(!ig&&(out.shortA||out.shortB)){const c=out.shortA?a:b,n=out.shortA||out.shortB,f=Math.max(0,out.shortA?out.freeA:out.freeB);out.slotErr=c;
     out.err=((al.slots[c]||0)>0?`You need ${n} more slot${n>1?'s':''} at ${CI[c].name} (${f} free).`:`You have no slots at ${CI[c].name} yet.`)+' Send a negotiator, or lower the weekly flights.';}
@@ -435,8 +476,8 @@ function applyPlan(al,inp,p){
   if(p.buyPlanes){if(p.lease)leasePlane(al,inp.plane,p.buyPlanes);else al.fleet[inp.plane]=(al.fleet[inp.plane]||0)+p.buyPlanes;}
   
   const r=inp.routeId&&al.routes.find(x=>x.id===inp.routeId);
-  if(r)Object.assign(r,{plane:inp.plane,planes:p.need,freq:inp.freq,fp:inp.fp});
-  else al.routes.push({id:'r'+(G.uid++),a:inp.a,b:inp.b,plane:inp.plane,planes:p.need,freq:inp.freq,fp:inp.fp,stats:null,loss:0});
+  if(r){if(p.refitN)r.refitQ=G.t;Object.assign(r,{plane:inp.plane,planes:p.need,freq:inp.freq,fp:inp.fp,layout:p.layout,cfp:{W:100,J:100,F:100,...(r.cfp||{}),...(inp.cfp||{})}});}
+  else al.routes.push({id:'r'+(G.uid++),a:inp.a,b:inp.b,plane:inp.plane,planes:p.need,freq:inp.freq,fp:inp.fp,layout:p.layout,cfp:{W:100,J:100,F:100,...(inp.cfp||{})},stats:null,loss:0});
 }
 const closeRoute=(al,id)=>{al.routes=al.routes.filter(r=>r.id!==id);};
 
@@ -473,7 +514,7 @@ function aiBest(al){
     for(const c of CITIES){if(c.id===o.id||flown.has(pairKey(o.id,c.id)))continue;const d=km(o.id,c.id);
       const D=baseDemand(o.id,c.id,G.t)/(entriesFor(o.id,c.id,null).length+1);if(D<120)continue;let best=null;
       for(const P of avail){if(P.range<d)continue;
-        const inp={a:o.id,b:c.id,plane:P.id,freq:clamp(Math.round(D/(P.seats*0.85)),1,21),fp:al.fp};
+        const inp={a:o.id,b:c.id,plane:P.id,freq:clamp(Math.round(D/(P.seats*0.85)),1,21),fp:al.fp,layout:defaultLayout(P,d)};
         let plan=planRoute(al,inp,{ignoreSlots:true});if(!plan.err&&plan.cost>al.cash*0.5){inp.acq='lease';plan=planRoute(al,inp,{ignoreSlots:true});}if(plan.err||plan.cost>al.cash-10)continue;
         const est=estimate(al,inp,plan),score=est.profit/(plan.cost+30)*(0.9+Math.random()*0.2)*(freeAt(al,c.id)>0?1.3:1)*(ctry(c.id)!==ctry(o.id)&&ctry(c.id)==='GB'&&!intl?1.8:1);
         if(est.profit>0.6&&(!best||score>best.score))best={score,inp};}
@@ -527,7 +568,7 @@ function endQuarter(){
   resolveNegs();
   const S=simulateAll(t);
   for(const al of G.airlines){if(al.out)continue;
-    for(const r of al.routes){const e=S.stats.get(r);r.stats={pax:Math.round(e.pax),local:Math.round(e.local),conn:Math.round(e.conn),lf:e.lf,rev:e.rev,op:e.op,up:e.up,profit:e.profit,fare:e.fare,top:topFlows(e.top,3)};r.loss=e.profit<0?(r.loss||0)+1:0;}
+    for(const r of al.routes){const e=S.stats.get(r);r.stats={cab:Object.fromEntries(CABS.map(k=>[k,{cap:e.cab[k].cap,pax:Math.round(e.cab[k].local+e.cab[k].conn),conn:Math.round(e.cab[k].conn)}])),pax:Math.round(e.pax),local:Math.round(e.local),conn:Math.round(e.conn),lf:e.lf,rev:e.rev,op:e.op,up:e.up,profit:e.profit,fare:e.fare,top:topFlows(e.top,3)};r.loss=e.profit<0?(r.loss||0)+1:0;}
     const fl=S.flows.get(al)||[],byHub={};fl.forEach(f=>byHub[f.h]=(byHub[f.h]||0)+f.n);for(const h in byHub)byHub[h]=Math.round(byHub[h]);
     al.flows={total:Math.round(fl.reduce((q,f)=>q+f.n,0)),top:topFlows(fl,10),byHub};}
   for(const al of G.airlines){if(al.out){al.hist.push(0);continue;}
@@ -591,8 +632,8 @@ const code=c=>`<span class="code">${c}</span>`;
 const pairHTML=(a,b)=>`<span class="pair">${code(a)}<i>⇄</i>${code(b)}</span>`;
 const dotOf=i=>`<span class="dot" style="background:${COLORS[i]}"></span>`;
 
-function save(){try{localStorage.setItem('airline-save-v2',JSON.stringify(G));}catch(e){}}
-function loadSave(){try{const s=localStorage.getItem('airline-save-v2');return s?JSON.parse(s):null;}catch(e){return null;}}
+function save(){try{localStorage.setItem('contrail-save-v2',JSON.stringify(G));}catch(e){}}
+function loadSave(){try{const s=localStorage.getItem('contrail-save-v2');return s?JSON.parse(s):null;}catch(e){return null;}}
 
 function render(){
   applyTheme(G?G.color:UI.setupColor);
@@ -674,7 +715,7 @@ function tabRoutes(){
   const head=`<div class="maptools"><h2>Routes</h2><button class="btn primary sm" data-act="newroute">+ New route</button></div><p class="muted" style="font-size:13.5px">Every route must touch your HQ${me.hubs.length?` or a hub (${me.hubs.map(c=>CI[c].name).join(', ')})`:''}. ${hubMsg(me)} As ${an(NATION[me.home][1])} airline you can fly within ${NATION[me.home][0]} and abroad, but not domestic routes inside another country. Passengers can change planes at your HQ and hubs, filling seats on both flights.</p>`;
   if(!rs.length)return head+`<div class="empty"><b>No routes yet.</b><p class="muted">Start with a busy city near your headquarters. A route needs aircraft, a weekly schedule and a fare. Missing planes are bought for you. Your starting cities already have slots.</p><button class="btn primary" data-act="newroute">Open your first route</button></div>`;
   return head+chips+`<div class="grid2"><div class="kv"><span class="lbl">Routes</span><b>${rs.length}</b></div><div class="kv"><span class="lbl">Weekly round trips</span><b>${flights}</b></div><div class="kv"><span class="lbl">Connecting pax / week</span><b>${me.flows?(hub&&hub!=='other'?(me.flows.byHub[hub]||0):hub==='other'?0:me.flows.total):'—'}</b></div><div class="kv"><span class="lbl">Route profit last quarter</span><b class="${cls(tot)}">${me.last?sgn(tot):'—'}</b></div></div>
-  ${connPanel(me,hub==='other'?null:hub)}<div class="list">${rs.map(r=>{const P=PI[r.plane],s=r.stats;return `<button class="row" data-act="editroute" data-k="${r.id}">${pairHTML(r.a,r.b)}<div class="mid"><div>${P.name} × ${r.planes}</div><div class="sub">${grounded(P,G.t)?'<b class="neg">Grounded</b> · ':''}${r.freq}/week · fare ${r.fp}% ($${Math.round(refFare(km(r.a,r.b))*r.fp/100)}) · ${fmtKm(km(r.a,r.b))}${s&&s.conn?` · ${s.local} local + ${s.conn} connecting`:''}</div></div><div class="end">${s?`<div class="num ${cls(s.profit)}">${sgn(s.profit)}</div><div class="sub"><span class="lfbar"><i style="width:${Math.round(s.lf*100)}%"></i></span> ${Math.round(s.lf*100)}%</div>`:'<span class="sub">New</span>'}</div></button>`;}).join('')}</div>`;
+  ${connPanel(me,hub==='other'?null:hub)}<div class="list">${rs.map(r=>{const P=PI[r.plane],s=r.stats;return `<button class="row" data-act="editroute" data-k="${r.id}">${pairHTML(r.a,r.b)}<div class="mid"><div>${P.name} × ${r.planes}</div><div class="sub">${LAYOUTS[r.layout||'Y'].name} · ${grounded(P,G.t)?'<b class="neg">Grounded</b> · ':''}${r.freq}/week · fare ${r.fp}% ($${Math.round(refFare(km(r.a,r.b))*r.fp/100)}) · ${fmtKm(km(r.a,r.b))}${s&&s.conn?` · ${s.local} local + ${s.conn} connecting`:''}</div></div><div class="end">${s?`<div class="num ${cls(s.profit)}">${sgn(s.profit)}</div><div class="sub"><span class="lfbar"><i style="width:${Math.round(s.lf*100)}%"></i></span> ${Math.round(s.lf*100)}%</div>`:'<span class="sub">New</span>'}</div></button>`;}).join('')}</div>`;
 }
 
 function connPanel(me,hub){
@@ -700,7 +741,7 @@ function tabSlots(){
 /* ---------- strategy meeting ---------- */
 let MTG=null;
 function deltaFor(al,inp,S0){const plan=planRoute(al,inp);if(plan.err&&!plan.slotErr)return null;
-  const hr={id:'__m',a:inp.a,b:inp.b,plane:inp.plane,planes:plan.need,freq:inp.freq,fp:inp.fp,rate:plan.need?(plan.useIdle*planeRate(al,inp.plane)+plan.buyPlanes*(plan.lease?LEASE:UPK))/plan.need:UPK};
+  const hr={id:'__m',a:inp.a,b:inp.b,plane:inp.plane,planes:plan.need,freq:inp.freq,fp:inp.fp,layout:plan.layout,cfp:inp.cfp,rate:plan.need?(plan.useIdle*planeRate(al,inp.plane)+plan.buyPlanes*(plan.lease?LEASE:UPK))/plan.need:UPK};
   const S1=simulateAll(G.t,{al,r:hr,replace:inp.routeId});return{delta:S1.own.get(al)-S0.own.get(al),plan,e:S1.stats.get(hr)};}
 const fareOf=(a,b,fp)=>Math.round(refFare(km(a,b))*fp/100);
 function buildMeeting(){
@@ -710,7 +751,7 @@ function buildMeeting(){
   const cands=[];
   for(const o of gates(me))for(const c of CITIES){if(c.id===o||routeRule(me,o,c.id)||me.routes.some(r=>pairKey(r.a,r.b)===pairKey(o,c.id)))continue;
     const d=km(o,c.id),D=baseDemand(o,c.id,G.t)/(entriesFor(o,c.id,null).length+1);if(D<60)continue;let best=null;
-    for(const P of avail){if(P.range<d)continue;const inp={routeId:null,a:o,b:c.id,plane:P.id,freq:clamp(Math.round(D/(P.seats*0.85)),1,21),fp:100,acq:'buy'};
+    for(const P of avail){if(P.range<d)continue;const inp={routeId:null,a:o,b:c.id,plane:P.id,freq:clamp(Math.round(D/(P.seats*0.85)),1,21),fp:100,acq:'buy',layout:defaultLayout(P,d)};
       let plan=planRoute(me,inp,{ignoreSlots:true});if(plan.err)continue;if(plan.cost>me.cash*0.6){inp.acq='lease';plan=planRoute(me,inp,{ignoreSlots:true});if(plan.err)continue;}
       const e=estimate(me,inp,plan),sc=e.profit-(inp.acq==='lease'?0:plan.cost*0.04);if(!best||sc>best.sc)best={sc,inp};}
     if(best)cands.push(best);}
@@ -718,12 +759,14 @@ function buildMeeting(){
   for(const cd of cands.slice(0,10)){const r=deltaFor(me,cd.inp,S0);if(!r){cd.score=-1;continue;}Object.assign(cd,{delta:r.delta,plan:r.plan,e:r.e,score:r.delta-(cd.inp.acq==='lease'?0:r.plan.cost*0.04)});}
   M.ideas=cands.slice(0,10).filter(c=>c.score>0.2).sort((p,q)=>q.score-p.score).slice(0,4);
   // tweaks to existing routes
-  for(const r of me.routes){if(!r.stats)continue;const P=PI[r.plane],d=km(r.a,r.b),base={routeId:r.id,a:r.a,b:r.b,plane:r.plane,freq:r.freq,fp:r.fp,acq:'buy'},opts=[];
+  for(const r of me.routes){if(!r.stats)continue;const P=PI[r.plane],d=km(r.a,r.b),base={routeId:r.id,a:r.a,b:r.b,plane:r.plane,freq:r.freq,fp:r.fp,acq:'buy',layout:r.layout,cfp:{...r.cfp}},opts=[];
+    for(const Lk of layoutsFor(P,d))if(Lk!==r.layout)opts.push({...base,layout:Lk,kind:'layout'});
+    if(seatsOf(P,r.layout,G.t).J>0){if(r.cfp.J<=150)opts.push({...base,cfp:{...r.cfp,J:r.cfp.J+10},kind:'jUp'});if(r.cfp.J>=70)opts.push({...base,cfp:{...r.cfp,J:r.cfp.J-10},kind:'jDown'});}
     if(r.fp<=150)opts.push({...base,fp:r.fp+10,kind:'fareUp'});if(r.fp>=70)opts.push({...base,fp:r.fp-10,kind:'fareDown'});
     opts.push({...base,freq:r.freq+2,kind:'more'});if(r.freq>2)opts.push({...base,freq:r.freq-2,kind:'fewer'});
     const alts=avail.filter(Q=>Q.id!==r.plane&&Q.range>=d);
     const up=alts.filter(Q=>Q.seats>P.seats).sort((x,y)=>x.seats-y.seats)[0],dn=alts.filter(Q=>Q.seats<P.seats).sort((x,y)=>y.seats-x.seats)[0];
-    for(const Q of [up,dn])if(Q){const o={...base,plane:Q.id,kind:'swap'};let pl=planRoute(me,o);if(!pl.err&&pl.cost>me.cash*0.5)o.acq='lease';opts.push(o);}
+    for(const Q of [up,dn])if(Q){const o={...base,plane:Q.id,kind:'swap',layout:layoutWhy(Q,d,r.layout)?defaultLayout(Q,d):r.layout};let pl=planRoute(me,o);if(!pl.err&&pl.cost>me.cash*0.5)o.acq='lease';opts.push(o);}
     let best=null;
     for(const o of opts){const res=deltaFor(me,o,S0);if(!res||res.plan.err)continue;const sc=res.delta-(o.acq==='lease'?0:res.plan.cost*0.04);if(!best||sc>best.sc)best={sc,o,res};}
     const dc=simulateAll(G.t,{al:me,r:null,replace:r.id}).own.get(me)-S0.own.get(me);
@@ -754,8 +797,11 @@ function tweakText(t){const {o,res,r}=t,P=PI[r.plane],pl=res.plan,Q=PI[o.plane];
     case 'more':return `Add 2 weekly flights (${o.freq} a week)${pl.buyPlanes?`, ${o.acq==='lease'?'leasing':'buying'} ${pl.buyPlanes} more ${P.name}`:''}`;
     case 'fewer':return `Cut to ${o.freq} flights a week, then sell any spare planes`;
     case 'swap':return `Switch to the ${Q.name}${pl.buyPlanes?` (${o.acq==='lease'?'lease':'buy'} ${pl.buyPlanes}, ${money(pl.cost)} up front)`:' (you have spare ones)'}, then sell the old planes`;
-    case 'close':return 'Close the route, then sell or return its planes';}}
-function routeWhy(r){const s=r.stats,bits=[`${Math.round(s.lf*100)}% full`,`${sgn(s.profit)} last quarter`];if(r.loss>=2)bits.push(`lost money ${r.loss} quarters running`);
+    case 'close':return 'Close the route, then sell or return its planes';
+    case 'layout':return `Switch to ${LAYOUTS[o.layout].name} (${seatLine(seatsOf(P,o.layout,G.t))})${pl.refitN?`. Refit costs ${money(pl.cost)} and halves seats for one quarter`:''}`;
+    case 'jUp':return `Raise the business fare to $${Math.round(refFare(km(r.a,r.b))*cabMult('J',km(r.a,r.b))*o.cfp.J/100)} (${o.cfp.J}% of standard)`;
+    case 'jDown':return `Cut the business fare to $${Math.round(refFare(km(r.a,r.b))*cabMult('J',km(r.a,r.b))*o.cfp.J/100)} (${o.cfp.J}% of standard)`;}}
+function routeWhy(r){const s=r.stats,bits=[`${LAYOUTS[r.layout||'Y'].name}`,`${Math.round(s.lf*100)}% full`,`${sgn(s.profit)} last quarter`];if(s.cab)for(const k of ['F','J']){const c=s.cab[k];if(c&&c.cap>0)bits.push(`${CAB_NAME[k]} ${Math.round(c.pax/c.cap*100)}% full`);}if(r.loss>=2)bits.push(`lost money ${r.loss} quarters running`);
   const cheap=entriesFor(r.a,r.b,r.id).filter(x=>x.r.fp<r.fp-5).sort((p,q)=>p.r.fp-q.r.fp)[0];if(cheap)bits.push(`${cheap.al.name} charges $${fareOf(r.a,r.b,cheap.r.fp)} vs your $${fareOf(r.a,r.b,r.fp)}`);return bits.join(' · ');}
 function meetingSheet(keep){
   const me=P0(),M=MTG=buildMeeting();M.acts=[];
@@ -920,12 +966,12 @@ function bestDest(al,a){let best=null,bv=-1;const maxR=Math.max(...PLANES.filter
   return best||CITIES.find(c=>c.id!==a).id;}
 function autoPick(){const me=P0(),d=km(RB.a,RB.b),list=availPlanesFor(me,d);if(!list.length){RB.plane=null;return;}
   const D=baseDemand(RB.a,RB.b,G.t)/(entriesFor(RB.a,RB.b,RB.routeId).length+1);let best=null;
-  for(const P of list){const freq=clamp(Math.round(D/(P.seats*0.85)),1,28),inp={...RB,plane:P.id,freq},plan=planRoute(me,inp);if(plan.need===0)continue;const est=estimate(me,inp,plan),sc=est.profit-0.05*plan.cost;if(!best||sc>best.sc)best={sc,P,freq};}
-  if(best){RB.plane=best.P.id;RB.freq=best.freq;const fr=Math.min(freeAt(me,RB.a),freeAt(me,RB.b));if(fr>0)RB.freq=Math.min(RB.freq,fr);}else{RB.plane=list[0].id;RB.freq=1;}}
+  for(const P of list){const freq=clamp(Math.round(D/(P.seats*0.85)),1,28),inp={...RB,plane:P.id,freq,layout:defaultLayout(P,d)},plan=planRoute(me,inp);if(plan.need===0)continue;const est=estimate(me,inp,plan),sc=est.profit-0.05*plan.cost;if(!best||sc>best.sc)best={sc,P,freq};}
+  if(best){RB.plane=best.P.id;RB.freq=best.freq;RB.layout=defaultLayout(best.P,d);const fr=Math.min(freeAt(me,RB.a),freeAt(me,RB.b));if(fr>0)RB.freq=Math.min(RB.freq,fr);}else{RB.plane=list[0].id;RB.freq=1;}}
 function openBuilder(o){
   const me=P0();
-  if(o.routeId){const r=me.routes.find(x=>x.id===o.routeId);RB={routeId:r.id,a:r.a,b:r.b,plane:r.plane,freq:r.freq,fp:r.fp,acq:'buy',confirmClose:false};}
-  else{RB={routeId:null,a:o.a,b:o.b||null,plane:null,freq:1,fp:100,acq:'buy'};if(!RB.b||RB.b===RB.a)RB.b=bestDest(me,RB.a);autoPick();}
+  if(o.routeId){const r=me.routes.find(x=>x.id===o.routeId);RB={routeId:r.id,a:r.a,b:r.b,plane:r.plane,freq:r.freq,fp:r.fp,acq:'buy',layout:r.layout,cfp:{...r.cfp},confirmClose:false};}
+  else{RB={routeId:null,a:o.a,b:o.b||null,plane:null,freq:1,fp:100,acq:'buy',layout:null,cfp:{W:100,J:100,F:100}};if(!RB.b||RB.b===RB.a)RB.b=bestDest(me,RB.a);autoPick();}
   renderBuilder();
 }
 function renderBuilder(){
@@ -942,10 +988,12 @@ function renderBuilder(){
   `<div class="forecast" style="background:transparent;padding:0"><div class="kv"><span class="lbl">Distance</span><b>${fmtKm(d)}</b></div><div class="kv"><span class="lbl">Standard fare</span><b>$${Math.round(r)}</b></div><div class="kv"><span class="lbl">Market / week</span><b>${Math.round(baseDemand(a,b,G.t)).toLocaleString('en-US')} pax</b></div></div>
   ${ents.length?`<div class="field"><span class="lbl">Competition on this route</span>${ents.map(x=>`<div style="display:flex;gap:8px;align-items:center;font-size:13.5px">${dotOf(x.i)}<span>${x.i?esc(x.al.name):'You'} · ${PI[x.r.plane].name} · ${x.r.freq}/week · $${Math.round(r*x.r.fp/100)}</span></div>`).join('')}</div>`:''}
   <div class="field"><label class="lbl" for="rbP">Aircraft</label><select id="rbP" data-rb="plane">${planeOpts.map(Q=>{const ok=Q.range>=d,n=idle(me,Q.id)+(editing&&RB.routeId&&me.routes.find(x=>x.id===RB.routeId).plane===Q.id?me.routes.find(x=>x.id===RB.routeId).planes:0);return `<option value="${Q.id}" ${Q.id===RB.plane?'selected':''} ${ok?'':'disabled'}>${Q.name} · ${Q.seats} seats · ${money(Q.price)}${n>0?` · ${n} idle`:''}${ok?'':' · out of range'}</option>`;}).join('')}</select>${P?`<span class="muted" style="font-size:12.5px">${P.kind} · one plane flies up to ${plan.trips||maxTrips(P,d)} round trips a week here</span>`:''}</div>
+  ${P?`<div class="field"><span class="lbl">Cabin layout</span><div class="seg">${LAY_KEYS.map(k=>{const why=layoutWhy(P,d,k);return `<button data-act="lay" data-k="${k}" aria-pressed="${plan.layout===k}" ${why?`disabled title="${esc(why)}"`:''}>${LAYOUTS[k].name}</button>`;}).join('')}</div>${planeSide(P)}${cabinStrip(P,plan.layout||'Y',G.t)}${layoutWhy(P,d,'C4')&&isWide(P)?`<span class="muted" style="font-size:12.5px">${layoutWhy(P,d,'C4')}</span>`:''}${G.t<PE_T&&plan.layout&&LAYOUTS[plan.layout].sp.W?`<span class="muted" style="font-size:12.5px">Premium economy arrives in 2008. Until then that space holds economy seats.</span>`:''}${plan.refitN?`<p style="font-size:13.5px">Refitting ${plan.refitN} plane${plan.refitN>1?'s':''} costs <b class="num">${money(plan.refitN*P.price*REFIT)}</b> and halves this route's seats for one quarter.</p>`:''}</div>`:''}
   ${P&&plan.buyPlanes?`<div class="field"><span class="lbl">Get ${plan.buyPlanes} new ${P.name}${plan.buyPlanes>1?'s':''}</span><div class="seg"><button data-act="acq" data-k="buy" aria-pressed="${RB.acq!=='lease'}">Buy · ${money(plan.buyPlanes*P.price)}</button><button data-act="acq" data-k="lease" aria-pressed="${RB.acq==='lease'}">Lease · ${money(plan.buyPlanes*P.price*LEASE)}/qtr</button></div></div>`:''}<div class="grid2"><div class="field"><span class="lbl">Round trips per week</span><div class="stepper"><button data-act="rb" data-k="freq" data-d="-1" aria-label="Fewer flights">−</button><b>${RB.freq}</b><button data-act="rb" data-k="freq" data-d="1" aria-label="More flights">+</button></div></div>
-  <div class="field"><span class="lbl">Fare</span><div class="stepper"><button data-act="rb" data-k="fp" data-d="-5" aria-label="Lower fare">−</button><b>$${Math.round(r*RB.fp/100)}</b><button data-act="rb" data-k="fp" data-d="5" aria-label="Raise fare">+</button></div><span class="muted" style="font-size:12.5px">${RB.fp}% of standard</span></div></div>
+  <div class="field"><span class="lbl">${P&&totSeats(seatsOf(P,plan.layout,G.t))>seatsOf(P,plan.layout,G.t).E?'Economy fare':'Fare'}</span><div class="stepper"><button data-act="rb" data-k="fp" data-d="-5" aria-label="Lower economy fare">−</button><b>$${Math.round(r*RB.fp/100)}</b><button data-act="rb" data-k="fp" data-d="5" aria-label="Raise economy fare">+</button></div><span class="muted" style="font-size:12.5px">${RB.fp}% of standard</span></div>
+  ${P&&plan.layout?['W','J','F'].filter(c=>seatsOf(P,plan.layout,G.t)[c]>0).map(c=>`<div class="field"><span class="lbl">${CAB_NAME[c]} fare</span><div class="stepper"><button data-act="rb" data-k="cfp" data-c="${c}" data-d="-10" aria-label="Lower ${CAB_NAME[c]} fare">−</button><b>$${fmtN(r*cabMult(c,d)*(RB.cfp[c]||100)/100)}</b><button data-act="rb" data-k="cfp" data-c="${c}" data-d="10" aria-label="Raise ${CAB_NAME[c]} fare">+</button></div><span class="muted" style="font-size:12.5px">${RB.cfp[c]||100}% of standard</span></div>`).join(''):''}</div>
   ${P&&plan.need?`<div class="field"><span class="lbl">What this takes</span><p style="font-size:14px">${plan.need} × ${P.name}${plan.buyPlanes?` (${plan.lease?'leasing':'buying'} ${plan.buyPlanes}${plan.useIdle?`, using ${plan.useIdle} you own`:''})`:' (already owned)'}${` · uses ${RB.freq} slot${RB.freq>1?'s':''} at each end (${a} ${Math.max(0,plan.freeA)} free, ${b} ${Math.max(0,plan.freeB)} free)`}. Up front: <b class="num">${money(plan.cost)}</b>${plan.lease&&plan.buyPlanes?` deposit, then ${money(plan.buyPlanes*P.price*LEASE)} a quarter`:''}</p></div>`:''}
-  ${est?`<div class="forecast"><div class="kv"><span class="lbl">Pax / week each way</span><b>${Math.round(est.pax)}</b>${est.conn>=1?`<span class="muted" style="font-size:12px">${Math.round(est.local)} local + ${Math.round(est.conn)} connecting</span>`:''}</div><div class="kv"><span class="lbl">Load factor</span><b>${Math.round(est.lf*100)}%</b></div><div class="kv"><span class="lbl">Route profit / qtr</span><b class="${cls(est.profit)}">${sgn(est.profit)}</b></div><div class="kv"><span class="lbl">Network change / qtr</span><b class="${cls(est.net)}">${sgn(est.net)}</b></div></div>
+  ${est&&est.cab?`<div class="tscroll"><table class="ctab"><thead><tr><th>Cabin</th><th class="r">Seats / wk</th><th class="r">Booked</th><th class="r">Full</th><th class="r">Via hub</th></tr></thead><tbody>${CABS.filter(k=>est.cab[k].cap>0).map(k=>{const c=est.cab[k],bk=c.local+c.conn;return `<tr><td>${CAB_NAME[k]}</td><td class="r num">${fmtN(c.cap)}</td><td class="r num">${fmtN(bk)}</td><td class="r num">${Math.round(bk/c.cap*100)}%</td><td class="r num">${fmtN(c.conn)}</td></tr>`;}).join('')}</tbody></table></div>`:''}${est?`<div class="forecast"><div class="kv"><span class="lbl">Pax / week each way</span><b>${Math.round(est.pax)}</b>${est.conn>=1?`<span class="muted" style="font-size:12px">${Math.round(est.local)} local + ${Math.round(est.conn)} connecting</span>`:''}</div><div class="kv"><span class="lbl">Load factor</span><b>${Math.round(est.lf*100)}%</b></div><div class="kv"><span class="lbl">Route profit / qtr</span><b class="${cls(est.profit)}">${sgn(est.profit)}</b></div><div class="kv"><span class="lbl">Network change / qtr</span><b class="${cls(est.net)}">${sgn(est.net)}</b></div></div>
   ${est.top.length?`<div class="field"><span class="lbl">Top connections on this route</span><div style="display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px">${est.top.map(f=>`<span>${flowHTML(f)} <span class="num">${Math.round(f.n)}</span></span>`).join('')}</div></div>`:''}
   <p class="muted" style="font-size:12.5px;margin-top:-8px">Forecast for ${qLabel(G.t)}. Network change also counts connecting passengers this route feeds onto your other flights.</p>`:''}
   ${P&&grounded(P,G.t)?'<p class="err">This aircraft is grounded right now. It will carry no passengers until the ban lifts.</p>':''}${plan.err?`<p class="err">${esc(plan.err)}</p>`:''}${plan.slotErr?`<div class="actions"><button class="btn sm" data-act="negfrom" data-k="${plan.slotErr}">Negotiate at ${CI[plan.slotErr].name}</button></div>`:''}
@@ -1010,7 +1058,8 @@ function handle(act,el){
     case 'routefrom':{if(isGate(me,k))openBuilder({a:k});else{const g=gates(me).filter(x=>!routeRule(me,x,k)).sort((x,y)=>(x===me.hq?-1:0)-(y===me.hq?-1:0)||km(x,k)-km(y,k));openBuilder({a:g[0]||me.hq,b:k});}break;}
     case 'newroute':openBuilder({a:me.hq});break;
     case 'editroute':openBuilder({routeId:k});break;
-    case 'rb':{const d=+el.dataset.d;if(el.dataset.k==='freq')RB.freq=clamp(RB.freq+d,1,28);else RB.fp=clamp(RB.fp+d,60,160);renderBuilder();break;}
+    case 'rb':{const d=+el.dataset.d;if(el.dataset.k==='freq')RB.freq=clamp(RB.freq+d,1,28);else if(el.dataset.k==='cfp'){const c=el.dataset.c;RB.cfp={...RB.cfp,[c]:clamp((RB.cfp[c]||100)+d,50,200)};}else RB.fp=clamp(RB.fp+d,60,160);renderBuilder();break;}
+    case 'lay':RB.layout=k;renderBuilder();break;
     case 'acq':RB.acq=k;renderBuilder();break;
     case 'rbsave':{const plan=planRoute(me,RB);if(plan.err)return;applyPlan(me,{...RB},plan);save();UI.tab=UI.tab==='map'?'map':'routes';closeSheet();break;}
     case 'rbclose':if(!RB.confirmClose){RB.confirmClose=true;renderBuilder();}else{closeRoute(me,RB.routeId);save();closeSheet();}break;
@@ -1023,7 +1072,7 @@ function handle(act,el){
     case 'repay':{const x=Math.min(25,me.debt);if(x>0&&me.cash>=x){me.debt-=x;me.cash-=x;save();render();}break;}
     case 'newgame1':UI.confirmNew=true;render();break;
     case 'newgame0':UI.confirmNew=false;render();break;
-    case 'newgame2':G=null;UI.confirmNew=false;try{localStorage.removeItem('airline-save-v2');}catch(e){}$('#sheetRoot').innerHTML='';SHEET=null;render();window.scrollTo(0,0);break;
+    case 'newgame2':G=null;UI.confirmNew=false;try{localStorage.removeItem('contrail-save-v2');}catch(e){}$('#sheetRoot').innerHTML='';SHEET=null;render();window.scrollTo(0,0);break;
   }
 }
 function start(data){
@@ -1033,7 +1082,8 @@ function start(data){
   document.addEventListener('change',e=>{const f=e.target.dataset&&e.target.dataset.rb;if(!f||!RB)return;
     if(f==='a'){RB.a=e.target.value;if(RB.b===RB.a||routeRule(P0(),RB.a,RB.b))RB.b=bestDest(P0(),RB.a);autoPick();}
     else if(f==='b'){RB.b=e.target.value;autoPick();}
-    else if(f==='plane'){RB.plane=e.target.value;}
+    if(RB&&RB.plane&&RB.layout&&layoutWhy(PI[RB.plane],km(RB.a,RB.b),RB.layout))RB.layout=defaultLayout(PI[RB.plane],km(RB.a,RB.b));
+    else if(f==='plane'){RB.plane=e.target.value;const Q=PI[RB.plane],dd=km(RB.a,RB.b);if(!RB.layout||layoutWhy(Q,dd,RB.layout))RB.layout=defaultLayout(Q,dd);}
     renderBuilder();});
   document.addEventListener('pointermove',chartHover);document.addEventListener('pointerdown',chartHover);
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&SHEET)closeSheet();});
