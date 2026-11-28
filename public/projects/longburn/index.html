@@ -147,6 +147,12 @@ details.guide{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}
 .fit h3{margin:2px 0 6px}.fit p{margin:0 0 10px;font-size:13px}
 @media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}.fig{min-height:380px}}
 @media(max-width:560px){.stats{margin-left:0}.hide-s{display:none}}
+@media(max-width:900px){main.grid{display:flex;flex-direction:column;gap:14px;padding:12px}main.grid>section{display:contents}main.grid>section>.card:first-child{order:1}main.grid>aside{order:2}main.grid .card.log{order:3;margin-top:0;max-height:320px;overflow:auto}}
+@media(max-width:560px){.top{padding:12px 14px;gap:6px 14px}.top h1{font-size:22px;padding-right:92px}.hbtn{position:absolute;top:12px;right:12px}.stats{gap:4px 14px}.stats>*{font-size:12px}
+ .portcard{width:118px;padding:3px}.portcard .pc-k,.portcard .pc-s{display:none}.portcard .pc-t{padding:4px 4px 2px}.portcard b{font-size:12px}
+ .acts{flex-wrap:nowrap;gap:2px}.acts .sm{padding:2px 6px;min-height:32px;font-size:12px}.pane table{width:100%;table-layout:auto}}
+@media(max-width:400px){.acts [data-a="buy"][data-n="5"]{display:none}.pane table td:first-child{padding-left:13px}
+ .pane table th,.pane table td{padding-left:3px;padding-right:3px}.pane table{font-size:13.5px}.pane table td:first-child{hyphens:none;overflow-wrap:normal;position:relative;padding-left:15px}.pane table td:first-child>.gs:first-child{position:absolute;left:2px;top:50%;margin-top:-4px}.enct{font-size:12px}.enct td,.enct th{padding-right:6px}.encart{padding:12px}.acts .sm{white-space:nowrap}.box{padding:18px 16px}.tabs button{font-size:11.5px}}
 </style></head><body>
 <header class="top">
   <h1><span id="shipname">Halcyon Debt</span><small id="shipsub">&nbsp;</small></h1>
@@ -185,7 +191,7 @@ const NAVY={T:{p:'TCN',n:['Resolute','Mandela','Vigilant','Tereshkova','Constant
  O:{p:'ORF',n:['Long Way Home','Rock Salt','Beltalowda','Old Mother','Ice Road','Hungry Dark','Free Air','Last Water','Spin Gravity','No Gods','Hard Vacuum','Tumbler']}};
 const WS=f=>{const N=NAVY[f];return N?`${N.p} ${pick(N.n)}`:'an unmarked ship'};
 const FC={T:'#8fb4ff',M:'#ff8a5c',O:'#d9c77e',N:'#b8c0cc'};
-const GOODS=[{id:'water',n:'Water ice',b:40},{id:'food',n:'Food',b:90},{id:'metals',n:'Refined metals',b:130},{id:'mach',n:'Machinery',b:230},{id:'med',n:'Medical supplies',b:320},{id:'elec',n:'Electronics',b:390},{id:'he3',n:'Helium-3',b:520},{id:'lux',n:'Luxuries',b:640}];
+const GOODS=[{id:'water',n:'Water ice',b:40},{id:'food',n:'Food',b:90},{id:'metals',n:'Refined metals',b:130},{id:'mach',n:'Machinery',b:230},{id:'med',n:'Medical supplies',b:320},{id:'elec',n:'Electronics',b:390},{id:'he3',n:'Helium‑3',b:520},{id:'lux',n:'Luxuries',b:640}];
 const PORTS=[
  {id:'luna',n:'Luna Yards',f:'T',r:1.0,P:365.25,a0:20,yard:1,fp:34,m:{elec:.65,lux:.7,med:.7,metals:1.35,water:1.3,he3:1.45,food:.9}},
  {id:'mars',n:'Mars Orbital',f:'M',r:1.52,P:687,a0:75,yard:1,fp:30,m:{mach:.65,elec:.8,water:1.5,food:1.4,metals:1.2,lux:1.2}},
@@ -1198,7 +1204,7 @@ function baseSVG(){_sd=11;const b=S.base,p=P(b.site),here=atBase();
  </svg>`}
 
 /* ---------- modal ---------- */
-function modal(t,x,opts,ex=''){mOpts=opts;$('#mex').innerHTML=ex;$('#modal .box').classList.remove('wide');$('#mo').classList.remove('row2');$('#mt').textContent=t;$('#mx').textContent=x;const fi=opts.findIndex(o=>!o.dis);$('#mo').innerHTML=opts.map((o,i)=>`<button class="${i===fi?'pri':''}${o.tag||o.why?' hastag':''}" data-a="m" data-i="${i}" ${o.dis?'disabled':''}>${o.l}${o.tag?`<span class="otag ${o.tag.k}">${o.tag.t}</span>`:''}${o.dis&&o.why?`<span class="otag why">${o.why}</span>`:''}</button>`).join('');$('#modal').hidden=false;$('#mo button')?.focus()}
+function modal(t,x,opts,ex=''){mOpts=opts;$('#mex').innerHTML=ex;$('#modal .box').classList.remove('wide');$('#mo').classList.remove('row2');$('#mt').textContent=t;$('#mx').textContent=x;const fi=opts.findIndex(o=>!o.dis);$('#mo').innerHTML=opts.map((o,i)=>`<button class="${i===fi?'pri':''}${o.tag||o.why?' hastag':''}" data-a="m" data-i="${i}" ${o.dis?'disabled':''}>${o.l}${o.tag?`<span class="otag ${o.tag.k}">${o.tag.t}</span>`:''}${o.dis&&o.why?`<span class="otag why">${o.why}</span>`:''}</button>`).join('');$('#modal').hidden=false;$('#modal .box').scrollTop=0;$('#mo button')?.focus({preventScroll:true})}
 
 /* ---------- render ---------- */
 function bar(v,m){return`<div class="bar"><i style="width:${cl(v/m*100,0,100)}%"></i></div>`}
@@ -1363,7 +1369,7 @@ function draw(){if(!S||cv.hidden)return;const W=cv.clientWidth,H=cv.clientHeight
   const p={x:t.f.x+(t.t.x-t.f.x)*s,y:t.f.y+(t.t.y-t.f.y)*s};ship=M(p.x,p.y);const a=M(t.f.x,t.f.y),b=M(t.t.x,t.t.y);head=Math.atan2(b[1]-a[1],b[0]-a[0]);if(u>=.5)head+=Math.PI;flame=true}
  else{const p=pos(P(S.at),S.day);ship=M(p.x,p.y);
   if(sel&&sel!==S.at){const pl=plan(P(sel),1);line(pl.from,pl.to,'rgba(232,235,240,.45)',[4,6]);const[gx,gy]=M(pl.to.x,pl.to.y);cx.strokeStyle='rgba(232,235,240,.5)';cx.beginPath();cx.arc(gx,gy,7,0,7);cx.stroke();cx.fillStyle='#8e98a6';cx.font='11px Inter';cx.fillText('intercept · day '+(S.day+pl.days),gx+10,gy+14);const a=M(pl.from.x,pl.from.y);head=Math.atan2(gy-a[1],gx-a[0])}}
- hits=[];cx.font='500 12px Inter';
+ hits=[];cx.font=W<520?'500 10.5px Inter':'500 12px Inter';
  for(const p of PORTS){const q=pos(p,D),[x,y]=M(q.x,q.y);hits.push({id:p.id,x,y});
   if(p.id===sel){cx.strokeStyle='#ff5d73';cx.lineWidth=2;cx.beginPath();cx.arc(x,y,10,0,7);cx.stroke()}
   const fs=facState(p.f);if(fs){cx.strokeStyle=fs==='war'?'#ff5d73':'#ff9a4d';cx.lineWidth=1.6;cx.setLineDash(fs==='war'?[3,3]:[6,4]);cx.beginPath();cx.arc(x,y,14,0,7);cx.stroke();cx.setLineDash([])}
@@ -1376,7 +1382,7 @@ function draw(){if(!S||cv.hidden)return;const W=cv.clientWidth,H=cv.clientHeight
 const mapRO=new ResizeObserver(draw);mapRO.observe(cv);
 cv.addEventListener('click',e=>{if(busy)return;const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;let best=null,bd=22;
  for(const h of hits){const d=Math.hypot(h.x-x,h.y-y);if(d<bd){bd=d;best=h.id}}
- if(best){sel=best===S.at?null:best;if(sel)tab=tab==='market'?'market':'nav';render()}});
+ if(best){sel=best===S.at?null:best;if(sel)tab=tab==='market'?'market':'nav';render();if(innerWidth<=900&&sel)$('main.grid>aside').scrollIntoView({behavior:reduce?'auto':'smooth',block:'start'})}});
 
 /* ---------- input ---------- */
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;const d=b.dataset;if(d.a!=='sfx'&&d.a!=='go')sfx('click');
