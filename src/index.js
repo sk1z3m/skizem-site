@@ -10,6 +10,12 @@ export default {
     const url = new URL(request.url);
 
     if (url.hostname === PROJECTS_HOST) {
+      // Renamed previews: keep old links working.
+      if (url.pathname === "/trade" || url.pathname.startsWith("/trade/")) {
+        const to = new URL(url);
+        to.pathname = "/longburn/" + url.pathname.slice("/trade/".length);
+        return Response.redirect(to.toString(), 301);
+      }
       // Unfinished work stays out of search engines.
       if (url.pathname === "/robots.txt") {
         return withNoindex(new Response("User-agent: *\nDisallow: /\n", {
