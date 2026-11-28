@@ -2,6 +2,8 @@
 // - skizem.com: the landing page (static files in public/)
 // - projects.skizem.com: unfinished projects, served from public/projects/
 //   e.g. projects.skizem.com/survival/ -> public/projects/survival/index.html
+import { longburnApi } from "./longburn-api.js";
+
 const PROJECTS_HOST = "projects.skizem.com";
 const PREFIX = "/projects";
 
@@ -15,6 +17,10 @@ export default {
         const to = new URL(url);
         to.pathname = "/longburn/" + url.pathname.slice("/trade/".length);
         return Response.redirect(to.toString(), 301);
+      }
+      // Long Burn content API (game text the admin page edits).
+      if (url.pathname.startsWith("/longburn/api/")) {
+        return withNoindex(await longburnApi(request, env, url.pathname.slice("/longburn/api".length)));
       }
       // Unfinished work stays out of search engines.
       if (url.pathname === "/robots.txt") {

@@ -11,3 +11,9 @@ binding = "ASSETS"
 not_found_handling = "404-page"
 # The Worker runs first so it can map projects.skizem.com/* to public/projects/*
 run_worker_first = true
+
+# Long Burn content edits (admin page at projects.skizem.com/longburn/admin/).
+# The admin password is the LONGBURN_ADMIN_PASSWORD secret, set in the dashboard.
+[[kv_namespaces]]
+binding = "LONGBURN"
+id = "957b3cab51ec4b0fb22c5bc8addc577e"

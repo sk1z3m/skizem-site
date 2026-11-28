@@ -1,0 +1,376 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Long Burn · content admin</title>
+<style>
+:root{color-scheme:dark;--bg:#0a1017;--panel:#111923;--panel2:#17212d;--line:#243142;--ink:#e8ebf0;--mut:#8e98a6;--acc:#ff5d73;--good:#5fd1a0;--bad:#ff7b72;--warn:#e6c26a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 Inter,system-ui,sans-serif}
+button,input,textarea,select{font:inherit;color:inherit}
+button{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:6px 12px;cursor:pointer}
+button:hover{border-color:#3a4c63}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+button.pri:disabled{opacity:.45;cursor:default}
+button.sm{padding:2px 8px;font-size:12px}
+button.link{background:none;border:none;color:var(--mut);padding:2px 4px;text-decoration:underline}
+input[type=text],input[type=password],input[type=search],textarea{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:7px 9px;width:100%}
+textarea{resize:vertical;min-height:38px}
+textarea:focus,input:focus{outline:none;border-color:#4b6a8f}
+.hidden{display:none!important}
+#login{max-width:360px;margin:14vh auto;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:24px}
+#login h1{margin:0 0 4px;font-size:20px}
+#login p{color:var(--mut);margin:0 0 16px}
+#login .err{color:var(--bad);margin-top:10px;min-height:20px}
+header{position:sticky;top:0;z-index:5;display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:10px 16px;background:var(--panel);border-bottom:1px solid var(--line)}
+header h1{font-size:16px;margin:0 12px 0 0}
+header .grow{flex:1}
+#status{color:var(--mut);font-size:13px}
+#status.dirty{color:var(--warn)}
+#note{width:220px}
+.wrap{display:grid;grid-template-columns:240px 1fr;min-height:calc(100vh - 56px)}
+aside{border-right:1px solid var(--line);padding:14px;position:sticky;top:56px;align-self:start;max-height:calc(100vh - 56px);overflow:auto}
+aside .cat{display:flex;justify-content:space-between;gap:6px;width:100%;text-align:left;background:none;border:none;border-radius:6px;padding:6px 8px;color:var(--ink)}
+aside .cat:hover{background:var(--panel2)}
+aside .cat.on{background:var(--panel2);box-shadow:inset 3px 0 var(--acc)}
+aside .cat small{color:var(--mut)}
+aside .cat small b{color:var(--warn);font-weight:600}
+aside label{display:flex;gap:6px;align-items:center;color:var(--mut);font-size:13px;margin:8px 0 12px}
+main{padding:16px 20px 80px;max-width:1000px}
+.help{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 14px;color:var(--mut);margin-bottom:16px;font-size:13px}
+.help code,.ph{font-family:ui-monospace,Menlo,monospace;font-size:12px;background:#1d2a39;border-radius:4px;padding:0 4px;color:#9fd0ff}
+h2{font-size:18px;margin:6px 0 10px}
+h3{font-size:14px;margin:22px 0 8px;color:var(--mut);text-transform:uppercase;letter-spacing:.06em}
+.e{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-bottom:8px}
+.e.edited{border-color:#6b5a2a;box-shadow:inset 3px 0 var(--warn)}
+.ctx{font-size:12px;color:var(--mut);margin-bottom:4px}
+.def{white-space:pre-wrap;margin-bottom:6px}
+.e.edited .def{color:var(--mut);text-decoration:line-through;text-decoration-color:#55606d}
+.row{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:6px;font-size:12px}
+.row .grow{flex:1}
+.ph{cursor:pointer;border:none}
+.warn{color:var(--warn);font-size:12px}
+.prev{margin-top:6px;padding:6px 9px;border-left:2px solid #34506e;color:#c7d3e0;white-space:pre-wrap;font-size:13px}
+.prev::before{content:"Preview: ";color:var(--mut)}
+.count{color:var(--mut);font-size:13px;margin:-4px 0 12px}
+.dlg{position:fixed;inset:0;background:#000a;z-index:20;display:flex;align-items:flex-start;justify-content:center;padding:8vh 12px}
+.dlg>div{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px;width:min(560px,100%);max-height:80vh;overflow:auto}
+.dlg h2{margin-top:0}
+.hist{display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.hist .grow{flex:1}
+.hist small{color:var(--mut)}
+#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--panel2);border:1px solid var(--line);padding:9px 16px;border-radius:8px;z-index:30}
+@media(max-width:760px){.wrap{grid-template-columns:1fr}aside{position:static;max-height:none;border-right:none;border-bottom:1px solid var(--line)}#note{width:100%}main{padding:12px}}
+</style>
+</head>
+<body>
+
+<div id="login">
+  <h1>Long Burn content</h1>
+  <p>Sign in to edit the game's names and dialogue.</p>
+  <form id="lf">
+    <input type="password" id="pw" placeholder="Password" autocomplete="current-password" autofocus>
+    <div style="margin-top:10px;display:flex;gap:8px"><button class="pri" type="submit">Sign in</button></div>
+    <div class="err" id="lerr"></div>
+  </form>
+</div>
+
+<div id="app" class="hidden">
+  <header>
+    <h1>Long Burn content</h1>
+    <span id="status">Loading…</span>
+    <span class="grow"></span>
+    <input type="text" id="note" placeholder="Note for this save (optional)" maxlength="200">
+    <button class="pri" id="save" disabled>Save changes</button>
+    <button id="histBtn">History</button>
+    <button id="backupBtn">Backup</button>
+    <a href="../" target="_blank" rel="noopener"><button>Open game</button></a>
+    <button class="link" id="out">Sign out</button>
+  </header>
+  <div class="wrap">
+    <aside>
+      <input type="search" id="q" placeholder="Search all text…">
+      <label><input type="checkbox" id="onlyEd"> Show edited only</label>
+      <div id="cats"></div>
+    </aside>
+    <main id="main"></main>
+  </div>
+</div>
+
+<div id="toast" class="hidden"></div>
+
+<script>
+(() => {
+'use strict';
+const API = '../api';
+const SAMPLE = { ship: 'Margin Call', captain: 'Ines Reyes', crew: 'Mira', name: 'Mira Novak', amount: '2,500 cr', place: 'Ceres Ring', place2: 'Vesta Hub', faction: 'Mars Directorate', faction2: 'Terran Concord', a_faction: 'a Mars Directorate', warship: 'MDN Ares', background: 'Navy', good: 'medical supplies', day: '42', days: '6', due: '58', qty: '4', extra: '', v: '3' };
+const GROUP_NAMES = {
+  pirates: 'Pirates', distress: 'Distress beacon', patrol: 'Navy patrol', checkpoint: 'Blockade checkpoint', warAttack: 'Warship attack', warPatrol: 'War-zone patrol',
+  debris: 'Debris field', pod: 'Drifting pod', derelict: 'Derelict ship', anomaly: 'Sensor anomaly', crateEvent: 'Sealed crate trouble', sensorWarn: 'Sensor warnings',
+  fightOpt: 'Fight back option', intimidateOpt: 'Railgun intimidation', hullHit: 'Hull damage', loseCargo: 'Lost cargo', capHurt: 'Captain injured',
+  PAXT: 'Passenger types', paxSick: 'Sick passenger', paxFight: 'Passenger fight', execDemand: 'Demanding executive', fugRecog: 'Fugitive recognised', stowaway: 'Stowaway',
+  ROLES: 'Crew roles', TRAITS: 'Crew traits', QTEXT: 'Crew favour reasons', maybeQuest: 'Crew favours', checkQuests: 'Crew favour results', ARCS: 'Crew story types', maybeArc: 'Crew stories', arcDock: 'Crew story endings', crewPast: 'Crew pasts',
+  CAMP: 'Campaign missions', ST_: 'Story state', storyEv: 'Story events in flight', storyDock: 'Story events in port', standoff: 'The standoff', finale: 'Finale',
+  CLASSES: 'Ship classes', MODS: 'Modules', MK: 'Module upgrades', BMODS: 'Station facilities', STT: 'Station tiers', BG: 'Captain backgrounds', BG_OPEN: 'Opening lines', PORTS: 'Ports', GOODS: 'Goods', FLORE: 'Faction lore', PLORE: 'Station lore', encData: 'Encyclopedia', BANKS: 'Banks'
+};
+const nice = g => GROUP_NAMES[g] || g.replace(/^list:/, '').replace(/_/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^./, c => c.toUpperCase());
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const $ = id => document.getElementById(id);
+
+let key = sessionStorage.getItem('lb-admin') || '';
+let CAT = null, live = { tx: {}, lists: {} }, ed = { tx: {}, lists: {} };
+let view = { cat: 'Travel events', q: '', only: false };
+const byId = {};
+
+function toast(t) { const el = $('toast'); el.textContent = t; el.classList.remove('hidden'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.add('hidden'), 2600); }
+async function api(path, opt = {}) {
+  const r = await fetch(API + path, { ...opt, headers: { 'content-type': 'application/json', 'x-admin-key': key, ...(opt.headers || {}) }, cache: 'no-store' });
+  let body = {}; try { body = await r.json(); } catch (e) {}
+  if (!r.ok) throw Object.assign(new Error(body.error || ('Error ' + r.status)), { status: r.status });
+  return body;
+}
+
+// ---------- sign in ----------
+$('lf').onsubmit = async e => { e.preventDefault(); key = $('pw').value; await signIn(); };
+async function signIn() {
+  $('lerr').textContent = '';
+  try {
+    await api('/login', { method: 'POST', body: '{}' });
+    sessionStorage.setItem('lb-admin', key);
+    $('login').classList.add('hidden'); $('app').classList.remove('hidden');
+    await loadAll();
+  } catch (err) {
+    sessionStorage.removeItem('lb-admin');
+    $('login').classList.remove('hidden'); $('app').classList.add('hidden');
+    $('lerr').textContent = err.message;
+  }
+}
+$('out').onclick = () => { if (dirty() && !confirm('You have unsaved changes. Sign out anyway?')) return; sessionStorage.removeItem('lb-admin'); key = ''; location.reload(); };
+
+// ---------- data ----------
+async function loadAll() {
+  const [c, l] = await Promise.all([fetch('../strings.json', { cache: 'no-store' }).then(r => r.json()), api('/content')]);
+  CAT = c;
+  for (const it of CAT.items) byId[it.id] = it;
+  live = norm(l); ed = clone(live);
+  render();
+}
+const norm = c => ({ tx: { ...(c && c.tx || {}) }, lists: { ...(c && c.lists || {}) } });
+const clone = o => JSON.parse(JSON.stringify(o));
+const dirty = () => JSON.stringify(sortObj(ed)) !== JSON.stringify(sortObj(live));
+function sortObj(o) { const r = {}; for (const k of ['tx', 'lists']) { r[k] = {}; for (const id of Object.keys(o[k]).sort()) r[k][id] = o[k][id]; } return r; }
+const isEdited = it => it.list ? !!ed.lists[it.id] : typeof ed.tx[it.id] === 'string';
+const retired = () => [...Object.keys(ed.tx).filter(id => !byId[id]), ...Object.keys(ed.lists).filter(id => !byId[id])];
+
+function setStatus() {
+  const n = Object.keys(ed.tx).length + Object.keys(ed.lists).length;
+  const d = dirty();
+  $('status').textContent = (d ? 'Unsaved changes · ' : 'All changes saved · ') + n + ' edit' + (n === 1 ? '' : 's') + ' in total';
+  $('status').classList.toggle('dirty', d);
+  $('save').disabled = !d;
+}
+window.addEventListener('beforeunload', e => { if (CAT && dirty()) { e.preventDefault(); e.returnValue = ''; } });
+
+// ---------- render ----------
+function render() { renderCats(); renderMain(); setStatus(); }
+function renderCats() {
+  const counts = {}, edits = {};
+  for (const it of CAT.items) { counts[it.cat] = (counts[it.cat] || 0) + 1; if (isEdited(it)) edits[it.cat] = (edits[it.cat] || 0) + 1; }
+  const cats = CAT.cats.filter(c => counts[c]);
+  const r = retired().length;
+  $('cats').innerHTML = cats.map(c => `<button class="cat ${view.cat === c && !view.q ? 'on' : ''}" data-c="${esc(c)}"><span>${esc(c)}</span><small>${edits[c] ? `<b>${edits[c]}</b> / ` : ''}${counts[c]}</small></button>`).join('')
+    + (r ? `<button class="cat ${view.cat === '__retired' && !view.q ? 'on' : ''}" data-c="__retired"><span>Retired edits</span><small><b>${r}</b></small></button>` : '');
+}
+function entriesFor() {
+  let items;
+  if (view.q) {
+    const q = view.q.toLowerCase();
+    items = CAT.items.filter(it => (it.d || (it.list || []).join(' ')).toLowerCase().includes(q) || (ed.tx[it.id] || '').toLowerCase().includes(q) || (ed.lists[it.id] || []).join(' ').toLowerCase().includes(q) || nice(it.grp).toLowerCase().includes(q));
+  } else items = CAT.items.filter(it => it.cat === view.cat);
+  if (view.only) items = items.filter(isEdited);
+  return items;
+}
+function renderMain() {
+  const m = $('main');
+  if (view.cat === '__retired' && !view.q) return renderRetired();
+  const items = entriesFor();
+  const LIMIT = 300;
+  let h = `<div class="help">Edits replace the game's built-in text for everyone who plays on skizem.com. Leave a box empty to use the original. Words in braces, like <span class="ph">{ship}</span> or <span class="ph">{amount}</span>, are filled in by the game: keep them, or move them around. <span class="ph">{extra}</span> is an optional line the game adds in some situations. <span class="ph">{ship}</span> and <span class="ph">{captain}</span> work in any text. Saved changes reach players within about a minute.</div>`;
+  h += `<h2>${esc(view.q ? `Search: “${view.q}”` : view.cat)}</h2><div class="count">${items.length} item${items.length === 1 ? '' : 's'}${items.length > LIMIT ? `, showing the first ${LIMIT}. Narrow your search to see the rest.` : ''}</div>`;
+  let lastG = null;
+  for (const it of items.slice(0, LIMIT)) {
+    const g = (view.q ? it.cat + ' · ' : '') + nice(it.grp);
+    if (g !== lastG) { h += `<h3>${esc(g)}</h3>`; lastG = g; }
+    h += it.list ? listCard(it) : txCard(it);
+  }
+  if (!items.length) h += `<p style="color:var(--mut)">Nothing here${view.only ? ' has been edited yet' : ''}.</p>`;
+  m.innerHTML = h;
+}
+const hl = s => esc(s).replace(/\{(\w+)\}/g, '<span class="ph">{$1}</span>');
+const phs = s => [...new Set((s.match(/\{(\w+)\}/g) || []))];
+function txCard(it) {
+  const v = ed.tx[it.id];
+  const e = typeof v === 'string';
+  const p = phs(it.d);
+  return `<div class="e ${e ? 'edited' : ''}" data-id="${it.id}">
+    <div class="ctx">${esc(it.ctx)}</div>
+    <div class="def">${hl(it.d.trim())}</div>
+    <textarea rows="${Math.min(8, Math.max(1, Math.ceil(it.d.length / 90)))}" placeholder="Same as the original. Click to edit.">${e ? esc(v) : ''}</textarea>
+    <div class="row">${[...p, ...ALWAYS.filter(x => !p.includes(x))].map(x => `<button class="ph" data-ins="${x}" title="Insert">${x}</button>`).join('')}<span class="warn">${e ? missWarn(it.d, v) : ''}</span><span class="grow"></span>${e ? '<button class="sm" data-reset>Use original</button>' : ''}</div>
+    ${e ? `<div class="prev">${esc(sample(v, it.d))}</div>` : ''}
+  </div>`;
+}
+function listCard(it) {
+  const v = ed.lists[it.id];
+  return `<div class="e ${v ? 'edited' : ''}" data-id="${it.id}">
+    <div class="ctx">${esc(it.ctx)} · one per line${v ? ` · ${v.length} names (original has ${it.list.length})` : ` · ${it.list.length} names`}</div>
+    <textarea rows="${Math.min(14, Math.max(4, (v || it.list).length))}" data-list>${esc((v || it.list).join('\n'))}</textarea>
+    <div class="row"><span class="grow"></span>${v ? '<button class="sm" data-reset>Use original list</button>' : ''}</div>
+  </div>`;
+}
+function renderRetired() {
+  const ids = retired();
+  let h = `<h2>Retired edits</h2><div class="help">These edits belong to text that has since changed or been removed from the game, so they no longer show up anywhere. Copy anything you want to keep into the new text, then remove them.</div>`;
+  for (const id of ids) {
+    const v = ed.tx[id] ?? (ed.lists[id] || []).join(', ');
+    h += `<div class="e edited" data-rid="${esc(id)}"><div class="ctx">${esc(id)}</div><div style="white-space:pre-wrap">${esc(v)}</div><div class="row"><span class="grow"></span><button class="sm" data-rdel>Remove</button></div></div>`;
+  }
+  if (!ids.length) h += '<p style="color:var(--mut)">None.</p>';
+  $('main').innerHTML = h;
+}
+function missWarn(d, v) {
+  const miss = phs(d).filter(x => !v.includes(x)).filter(x => x !== '{extra}');
+  const unk = phs(v).filter(x => !phs(d).includes(x) && !ALWAYS.includes(x));
+  const w = [];
+  if (miss.length) w.push(`Missing ${miss.join(' ')}: that value won't appear.`);
+  if (unk.length) w.push(`${unk.join(' ')} isn't filled in here and will show as typed.`);
+  return esc(w.join(' '));
+}
+const ALWAYS = ['{ship}', '{captain}'];
+const sample = (v, d) => v.replace(/\{(\w+)\}/g, (m, k) => (!phs(d).includes(m) && !ALWAYS.includes(m)) ? m : (k in SAMPLE ? SAMPLE[k] : (/\d$/.test(k) && SAMPLE[k.replace(/\d+$/, '')]) || '…'));
+
+// ---------- editing ----------
+$('cats').onclick = e => { const b = e.target.closest('[data-c]'); if (!b) return; view.cat = b.dataset.c; view.q = ''; $('q').value = ''; render(); scrollTo(0, 0); };
+let qt; $('q').oninput = e => { clearTimeout(qt); qt = setTimeout(() => { view.q = e.target.value.trim(); render(); }, 180); };
+$('onlyEd').onchange = e => { view.only = e.target.checked; render(); };
+
+const main = $('main');
+main.addEventListener('focusin', e => {
+  const t = e.target; if (t.tagName !== 'TEXTAREA' || t.dataset.list !== undefined) return;
+  const it = byId[t.closest('.e').dataset.id];
+  if (!t.value) { t.value = it.d.trim(); t.select(); }
+});
+main.addEventListener('input', e => {
+  const t = e.target; if (t.tagName !== 'TEXTAREA') return;
+  const card = t.closest('.e'), it = byId[card.dataset.id];
+  if (t.dataset.list !== undefined) {
+    const arr = t.value.split('\n').map(x => x.trim()).filter(Boolean);
+    if (!arr.length || arr.join('\n') === it.list.join('\n')) delete ed.lists[it.id]; else ed.lists[it.id] = arr;
+    card.classList.toggle('edited', !!ed.lists[it.id]);
+  } else {
+    const v = t.value;
+    if (!v.trim() || v.trim() === it.d.trim()) delete ed.tx[it.id]; else ed.tx[it.id] = v;
+    updateCard(card, it);
+  }
+  setStatus(); renderCats();
+});
+main.addEventListener('focusout', e => {
+  const t = e.target; if (t.tagName !== 'TEXTAREA' || t.dataset.list !== undefined) return;
+  const card = t.closest('.e'), it = byId[card.dataset.id];
+  if (typeof ed.tx[it.id] !== 'string') { t.value = ''; updateCard(card, it); }
+});
+function updateCard(card, it) {
+  const v = ed.tx[it.id], e = typeof v === 'string';
+  card.classList.toggle('edited', e);
+  card.querySelector('.warn').textContent = e ? missWarn(it.d, v).replace(/&quot;/g, '"').replace(/&amp;/g, '&') : '';
+  let pv = card.querySelector('.prev');
+  if (e) { if (!pv) { pv = document.createElement('div'); pv.className = 'prev'; card.appendChild(pv); } pv.textContent = sample(v, it.d); } else if (pv) pv.remove();
+  const row = card.querySelector('.row'); let rb = row.querySelector('[data-reset]');
+  if (e && !rb) row.insertAdjacentHTML('beforeend', '<button class="sm" data-reset>Use original</button>'); else if (!e && rb) rb.remove();
+}
+main.addEventListener('mousedown', e => { if (e.target.closest('[data-ins]')) e.preventDefault(); });
+main.addEventListener('click', e => {
+  const ins = e.target.closest('[data-ins]');
+  if (ins) {
+    const t = ins.closest('.e').querySelector('textarea');
+    if (document.activeElement !== t) { t.focus(); }
+    const s = t.selectionStart ?? t.value.length;
+    t.setRangeText(ins.dataset.ins, s, t.selectionEnd ?? s, 'end');
+    t.dispatchEvent(new Event('input', { bubbles: true }));
+    return;
+  }
+  if (e.target.closest('[data-reset]')) {
+    const card = e.target.closest('.e'), id = card.dataset.id;
+    delete ed.tx[id]; delete ed.lists[id];
+    card.outerHTML = byId[id].list ? listCard(byId[id]) : txCard(byId[id]);
+    setStatus(); renderCats(); return;
+  }
+  if (e.target.closest('[data-rdel]')) {
+    const id = e.target.closest('[data-rid]').dataset.rid;
+    delete ed.tx[id]; delete ed.lists[id]; render();
+  }
+});
+
+// ---------- save ----------
+$('save').onclick = async () => {
+  $('save').disabled = true; $('save').textContent = 'Saving…';
+  try {
+    const r = await api('/content', { method: 'PUT', body: JSON.stringify({ ...ed, note: $('note').value.trim() }) });
+    live = clone(ed); $('note').value = '';
+    toast(`Saved. ${r.edits} edit${r.edits === 1 ? '' : 's'} are live for players.`);
+  } catch (err) {
+    if (err.status === 401) { toast('Your sign-in expired. Sign in again; your changes are still here.'); showRelogin(); }
+    else toast('Save failed: ' + err.message);
+  }
+  $('save').textContent = 'Save changes'; setStatus();
+};
+function showRelogin() {
+  dlg(`<h2>Sign in again</h2><p style="color:var(--mut)">Your unsaved changes stay on this page.</p><form id="rl"><input type="password" id="rpw" placeholder="Password"><div style="margin-top:10px"><button class="pri">Sign in</button></div><div class="warn" id="rerr"></div></form>`);
+  $('rl').onsubmit = async e => { e.preventDefault(); key = $('rpw').value; try { await api('/login', { method: 'POST', body: '{}' }); sessionStorage.setItem('lb-admin', key); closeDlg(); toast('Signed in. Press Save again.'); } catch (err) { $('rerr').textContent = err.message; } };
+}
+
+// ---------- history ----------
+const when = t => t ? new Date(t).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : 'unknown time';
+$('histBtn').onclick = async () => {
+  dlg('<h2>History</h2><p style="color:var(--mut)">Loading…</p>');
+  try {
+    const h = await api('/history');
+    let x = `<h2>History</h2><p style="color:var(--mut)">Load an earlier version into the editor, check it, then press Save to make it live again.</p>`;
+    if (h.current) x += `<div class="hist"><div class="grow"><b>Live now</b><br><small>${esc(when(h.current.updated))} · ${h.current.edits ?? 0} edits${h.current.note ? ' · ' + esc(h.current.note) : ''}</small></div></div>`;
+    for (const it of h.items) x += `<div class="hist"><div class="grow">${esc(when(it.updated))}<br><small>${it.edits ?? 0} edits${it.note ? ' · ' + esc(it.note) : ''}</small></div><button class="sm" data-load="${esc(it.id)}">Load</button></div>`;
+    x += `<div class="hist"><div class="grow">Original game text<br><small>No edits at all</small></div><button class="sm" data-load="__none">Load</button></div>`;
+    x += `<div style="margin-top:12px;text-align:right"><button data-close>Close</button></div>`;
+    dlg(x);
+  } catch (err) { dlg(`<h2>History</h2><p class="warn">${esc(err.message)}</p><div style="text-align:right"><button data-close>Close</button></div>`); }
+};
+document.addEventListener('click', async e => {
+  if (e.target.closest('[data-close]')) return closeDlg();
+  const l = e.target.closest('[data-load]');
+  if (l) {
+    try {
+      ed = l.dataset.load === '__none' ? { tx: {}, lists: {} } : norm(await api('/history/' + l.dataset.load));
+      closeDlg(); render(); toast('Loaded into the editor. Press Save to make it live.');
+    } catch (err) { toast(err.message); }
+  }
+});
+function dlg(html) { closeDlg(); const d = document.createElement('div'); d.className = 'dlg'; d.id = 'dlg'; d.innerHTML = `<div>${html}</div>`; d.onclick = e => { if (e.target === d) closeDlg(); }; document.body.appendChild(d); }
+function closeDlg() { $('dlg')?.remove(); }
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeDlg(); if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); if (!$('save').disabled) $('save').click(); } });
+
+// ---------- backup ----------
+$('backupBtn').onclick = () => {
+  dlg(`<h2>Backup</h2><p style="color:var(--mut)">Download the edits in the editor as a file, or load a file you downloaded earlier. Loading a file doesn't go live until you press Save.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button id="dl">Download backup</button><label><button id="ulb" type="button">Load a backup file</button><input type="file" id="ul" accept=".json,application/json" class="hidden"></label></div>
+    <div style="margin-top:14px;text-align:right"><button data-close>Close</button></div>`);
+  $('dl').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(ed, null, 1)], { type: 'application/json' })); a.download = `longburn-content-${new Date().toISOString().slice(0, 10)}.json`; a.click(); };
+  $('ulb').onclick = () => $('ul').click();
+  $('ul').onchange = async e => { try { const j = JSON.parse(await e.target.files[0].text()); if (!j || typeof j !== 'object' || (!j.tx && !j.lists)) throw 0; ed = norm(j); closeDlg(); render(); toast('Backup loaded into the editor. Press Save to make it live.'); } catch (err) { toast("That file isn't a Long Burn content backup."); } };
+};
+
+if (key) signIn();
+})();
+</script>
+</body>
+</html>
