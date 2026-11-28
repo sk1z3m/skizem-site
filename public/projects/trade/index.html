@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Untitled Trade Game</title>
+<title>Long Burn</title>
 <meta name="robots" content="noindex">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -161,7 +161,7 @@ details.guide{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}
 <script>
 {
 const $=s=>document.querySelector(s);
-const AU=1.496e11,G=9.81,DAY=86400,KEY='trade-save-v1';
+const AU=1.496e11,G=9.81,DAY=86400,KEY='longburn-save-v1';
 const FN={T:'Terran Concord',M:'Mars Directorate',O:'Outer Reach Union',N:'Independent'};
 const NAVY={T:{p:'TCN',n:['Resolute','Mandela','Vigilant','Tereshkova','Constant','Okonkwo','Sentinel','Armstrong','Dauntless','Hypatia','Steadfast','Yeager']},
  M:{p:'MDN',n:['Olympus','Tharsis','Ares Ascendant','Valles','Hellas','Red Dawn','Deimos Watch','Iron Patience','Burroughs','Schiaparelli','Arcadia','Noctis']},
@@ -560,9 +560,9 @@ function load(){try{const t=localStorage.getItem(KEY);if(t){const o=JSON.parse(t
  return true}}}catch(e){console.error(e)}return false}
 function fix(){S.cond=cl(S.cond,0,100);S.fuel=cl(S.fuel,0,tank());S.hull=Math.min(hullMax(),S.hull)}
 /* ---------- sound ---------- */
-let OPT=(()=>{try{return Object.assign({vol:.7,speed:'normal'},JSON.parse(localStorage.getItem('trade-opts')||'{}'))}catch(e){return{vol:.7,speed:'normal'}}})(),MG=null;
-const saveOpt=()=>{try{localStorage.setItem('trade-opts',JSON.stringify(OPT))}catch(e){}};
-let AC=null,sfxOn=(()=>{try{return localStorage.getItem('trade-sfx')!=='off'}catch(e){return true}})(),sfxLast={};
+let OPT=(()=>{try{return Object.assign({vol:.7,speed:'normal'},JSON.parse(localStorage.getItem('longburn-opts')||'{}'))}catch(e){return{vol:.7,speed:'normal'}}})(),MG=null;
+const saveOpt=()=>{try{localStorage.setItem('longburn-opts',JSON.stringify(OPT))}catch(e){}};
+let AC=null,sfxOn=(()=>{try{return localStorage.getItem('longburn-sfx')!=='off'}catch(e){return true}})(),sfxLast={};
 const ICON_ON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg>',ICON_OFF='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="m22 9-6 6M16 9l6 6"/></svg>';
 function sfxIcon(){const b=$('#sfxb');if(b){b.innerHTML=sfxOn?ICON_ON:ICON_OFF;b.title=sfxOn?'Sound on':'Sound off'}}
 function tone(f,t0,dur,type='sine',vol=.12,f2){const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(f,t0);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t0+dur);g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(vol,t0+.01);g.gain.exponentialRampToValueAtTime(.0001,t0+dur);o.connect(g).connect(MG);o.start(t0);o.stop(t0+dur+.02)}
@@ -588,14 +588,14 @@ function openSettings(){const sp=[['normal','Normal'],['fast','Fast'],['instant'
  <div><h4>Game</h4><div class="seg"><button data-a="opt" data-k="new">New game</button></div></div></div>`;
  modal('Settings','',[{l:'Close',f:()=>{}}],ex)}
 function optAct(k,v){
- if(k==='snd'){sfxOn=v==='1';try{localStorage.setItem('trade-sfx',sfxOn?'on':'off')}catch(e){}sfxIcon();sfx('click')}
+ if(k==='snd'){sfxOn=v==='1';try{localStorage.setItem('longburn-sfx',sfxOn?'on':'off')}catch(e){}sfxIcon();sfx('click')}
  if(k==='speed'){OPT.speed=v;saveOpt()}
  if((k==='new'||k==='imp')&&busy&&!S.over)return modal('In transit','Finish the burn first. You can start over or load a save once you’re docked.',[{l:'Back',f:openSettings}]);
  if(k==='ency')return modal('Encyclopedia','Entries are still being compiled.',[{l:'Back',f:openSettings}]);
  if(k==='new')return modal('Start over?','Your current run will be lost. This can’t be undone unless you’ve exported a save.',[{l:'Cancel',f:openSettings},{l:'Start a new game',f:newGame}]);
- if(k==='exp'){save();const t=localStorage.getItem(KEY);if(!t)return;const fn=`trade-${(S.name||'save').replace(/[^\w-]+/g,'-')}-day${S.day}.json`;if(DL){DL.save({filename:fn,data:t}).then(()=>{log('Save exported.');save()}).catch(()=>{})}else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'application/json'}));a.download=fn;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500);log('Save exported.')}}
+ if(k==='exp'){save();const t=localStorage.getItem(KEY);if(!t)return;const fn=`longburn-${(S.name||'save').replace(/[^\w-]+/g,'-')}-day${S.day}.json`;if(DL){DL.save({filename:fn,data:t}).then(()=>{log('Save exported.');save()}).catch(()=>{})}else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'application/json'}));a.download=fn;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500);log('Save exported.')}}
  if(k==='imp'){const f=$('#impf');f.value='';f.onchange=()=>{const file=f.files[0];if(!file)return;file.text().then(t=>{let o;try{o=JSON.parse(t)}catch(e){o=null}
-  if(!o||o.v!==1||!o.cls||!CLASSES[o.cls])return modal('Import failed','That file isn’t a save from this game.',[{l:'Back',f:openSettings}]);
+  if(!o||o.v!==1||!o.cls||!CLASSES[o.cls])return modal('Import failed','That file isn’t a Long Burn save.',[{l:'Back',f:openSettings}]);
   modal('Load this save?',`The ${String(o.name||'ship').replace(/[<>&]/g,'')}, day ${+o.day||0}. Your current run will be replaced.`,[{l:'Cancel',f:openSettings},{l:'Load save',f:()=>{try{localStorage.setItem(KEY,t)}catch(e){}if(load()){animDay=S.day;busy=false;render();if(S.over)modal('Registry closed','This run has ended.',[{l:'New game',f:newGame}],capLog(false))}}}])})};f.click();return}
  openSettings()}
 let NG=null;
@@ -1070,7 +1070,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
   case'svc':svc(d.k);break;
   case'slot':selSlot=d.id&&d.id!==selSlot?d.id:null;render();break;
   case'fit':fitMod(d.m);break;case'capsk':{const c=S.cap;if(c.pts>0&&c.sk[d.k]<5){c.sk[d.k]++;c.pts--;log(`Captain ${c.n}: ${CSK[d.k].n} raised to ${c.sk[d.k]}.`,'good');save();render()}break}
-  case'sfx':{sfxOn=!sfxOn;try{localStorage.setItem('trade-sfx',sfxOn?'on':'off')}catch(e){}sfxIcon();sfx('click');break}case'ng':ngAct(d.k,d.v);break;case'capname':{const v=($('#capname').value||'').replace(/[<>&"']/g,'').trim().slice(0,28);if(v){S.cap.n=v;log(`Captain’s name entered in the registry: ${v}.`);save();render()}break}case'hidecon':hideCon(d.id);break;case'hidegood':hideGood(d.g,+d.n);break;case'inspect':inspect(d.id);break;case'sealopt':{const c=S.con.find(x=>x.id===d.id);if(c&&c.sec)modal(`Sealed cargo: ${SEAL_T[c.sec.type]}`,sealText(c),sealChoices(c,()=>{save();render()}));break}case'buyship':buyShip(d.c);break;case'finship':finShip(d.c);break;case'flyclaim':flyClaim(+d.i);break;case'hclaim':hangarClaim(+d.i);break;case'hswap':hangarSwap(+d.i);break;case'hsell':hangarSell(+d.i);break;
+  case'sfx':{sfxOn=!sfxOn;try{localStorage.setItem('longburn-sfx',sfxOn?'on':'off')}catch(e){}sfxIcon();sfx('click');break}case'ng':ngAct(d.k,d.v);break;case'capname':{const v=($('#capname').value||'').replace(/[<>&"']/g,'').trim().slice(0,28);if(v){S.cap.n=v;log(`Captain’s name entered in the registry: ${v}.`);save();render()}break}case'hidecon':hideCon(d.id);break;case'hidegood':hideGood(d.g,+d.n);break;case'inspect':inspect(d.id);break;case'sealopt':{const c=S.con.find(x=>x.id===d.id);if(c&&c.sec)modal(`Sealed cargo: ${SEAL_T[c.sec.type]}`,sealText(c),sealChoices(c,()=>{save();render()}));break}case'buyship':buyShip(d.c);break;case'finship':finShip(d.c);break;case'flyclaim':flyClaim(+d.i);break;case'hclaim':hangarClaim(+d.i);break;case'hswap':hangarSwap(+d.i);break;case'hsell':hangarSell(+d.i);break;
   case'borrow':borrow(d.b,+d.n);break;case'lpay':lpay(d.id,+d.n);break;case'claim':claimBase();break;case'bbuild':bbuild(d.id);break;case'bstore':bstore(d.g);break;case'bload':bload(d.g);break;case'bfuel':bfuel();break;
   case'bsel':selB=d.id===selB?null:d.id;render();break;case'navto':sel=d.id;tab='nav';render();break;case'hire':hire(d.id);break;case'fire':fire(d.id);break;case'bonus':bonus(d.id);break;case'rm':unfit();break;
   case'settings':openSettings();break;case'opt':optAct(d.k,d.v);break}});
