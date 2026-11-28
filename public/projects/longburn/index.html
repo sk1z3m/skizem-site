@@ -123,6 +123,9 @@ details.guide{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}
 .mkrow{display:flex;flex-direction:column;gap:3px;margin:4px 0 10px;font-size:12.5px;color:var(--mut)}.mkrow span.on{color:#5fd1a0}.mkrow span.on::before{content:"✓ "}
 .exmod{border-color:color-mix(in srgb,var(--acc) 30%,var(--line))}
 .renm{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}.renm input{flex:1;min-width:140px;font:inherit;font-size:16px;color:var(--ink);background:#0f1620;border:1px solid var(--line);border-radius:8px;padding:6px 10px}.renm input:disabled{opacity:.6}
+.fig.shipmode{min-height:0}.fig.shipmode .shipview{position:relative;inset:auto;padding:8px 8px 0}.fig.shipmode .shipview svg{height:auto;max-height:none}
+.kbl2{font:700 14px Inter,sans-serif;fill:#e8ebf0;text-anchor:middle}.kbl2.e{fill:#8e98a6;font-weight:500}.kdeck{font:700 13px "Chakra Petch",sans-serif;fill:#7fc9e0;letter-spacing:.06em}
+.shipbar{margin:6px 0 8px;padding:9px 12px;border:1px solid var(--line);border-radius:8px;background:#0f151c;font-size:13.5px;min-height:40px;line-height:1.35}.shipbar b{color:#7fc9e0}.shipbar .sbm{color:var(--ink);font-weight:600}.shipbar i{font-style:normal;color:#5fd1a0}
 .hbtn{display:flex;gap:6px}
 .setg{display:flex;flex-direction:column;gap:14px;margin-bottom:16px}.setg h4{margin:0 0 6px;font:600 12px Inter;letter-spacing:.08em;text-transform:uppercase;color:var(--mut)}
 .seg{display:flex;gap:6px;flex-wrap:wrap}.seg button{flex:1;min-width:80px}.seg button.on{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 14%,var(--panel2))}
@@ -981,7 +984,7 @@ function depart(pid,g){if(busy||S.over)return;const pl=plan(P(pid),g);
  busy=true;log(`Burn plotted: ${P(S.at).n} to ${P(pid).n} at ${g} g, ${pl.days} days.`);render();stepDay()}
 function stepDay(){const start=performance.now(),d0=S.day,len=reduce||OPT.speed==='instant'?40:Math.max(OPT.speed==='fast'?60:160,(OPT.speed==='fast'?500:1600)/S.trip.days);
  const fr=now=>{const k=Math.min(1,(now-start)/len);animDay=d0+k;draw();if(k<1)return requestAnimationFrame(fr);
-  tick();if(S.over)return;crewDay(S.trip.g);paxDay(S.trip.g);renderTop();renderLog();if(tab==='ship')$('#shipview').innerHTML=shipSVG();
+  tick();if(S.over)return;crewDay(S.trip.g);paxDay(S.trip.g);renderTop();renderLog();if(tab==='ship')$('#shipview').innerHTML=shipView();
   if(S.day-S.trip.dep===S.trip.ev){S.trip.ev=-1;return runEvent(cont)}cont()};
  requestAnimationFrame(fr)}
 function cont(){if(S.over)return;if(S.hull<=0)return gameOver(`Hull integrity failure. The ${S.name} is lost with all hands.`);if(S.day-S.trip.dep>=S.trip.days)arrive();else stepDay()}
@@ -1090,6 +1093,9 @@ function shipGeo(C){const cols=C.cols||2,BW=112,GP=6,SH=22,IW=cols*BW+(cols+2)*G
  const rows=C.bays.map(n=>Math.max(1,Math.ceil(n/cols))),baseRows=Math.ceil(C.cargo/(5*cols)),D={};let y=122;
  D.flight=[y,266];y=272;D.crew=[y,y+rows[0]*136+14];y=D.crew[1]+6;D.cargo=[y,y+12+rows[1]*70+baseRows*30+14];y=D.cargo[1]+6;D.eng=[y,y+40+rows[2]*112+8];y=D.eng[1]+6;D.drive=[y,y+180];
  return{cols,BW,IW,HW,cx,xl,xr,il,ir,colX,shaft,rows,baseRows,D,yb:D.drive[1]+4}}
+function slotInfo(id){const sd=id&&SLOT(id);if(!sd)return`<span class="mut">Tap or hover over a bay or mount to see what’s fitted.</span>`;const m=S.mods[id];
+ return m?`<b>${sd.deck}</b> · <span class="sbm">${MODS[m].n}${MK[m]?` <i>${MKN[slvl(id)]}</i>`:''}</span><span class="mut"> · ${MK[m]?MK[m][slvl(id)-1]:MODS[m].d}</span>`:`<b>${sd.deck}</b> · <span class="mut">Empty. Tap to fit a ${KIND[sd.k]}.</span>`}
+const shipView=()=>shipSVG()+`<div class="shipbar" id="shipbar">${slotInfo(selSlot)}</div>`;
 function shipSVG(){_sd=7;const C=effC(),G=shipGeo(C),{D,colX,xl,xr,il,ir,cx,yb}=G,sc=G.shaft+11;
  const HULL=hullPath(G.HW,30,yb,40,C.nose),INNER=hullPath(G.IW,60,yb-4,31,C.nose);
  const u=[];S.con.forEach(c=>{for(let i=0;i<c.q;i++)u.push('#d95468')});Object.values(S.cargo).forEach(c=>{for(let i=0;i<c.q;i++)u.push('#6f8799')});
@@ -1097,7 +1103,7 @@ function shipSVG(){_sd=7;const C=effC(),G=shipGeo(C),{D,colX,xl,xr,il,ir,cx,yb}=
  const g=S.trip?S.trip.g:0,bellB=yb+45+103,tip=bellB+80+g*50,fr=S.fuel/tank(),hm=hullMax();
  const nCg=slotList().filter(x=>x.k==='cargo').length,bayBox=s=>{const i=s.k==='flex'?nCg:+s.id.slice(1),c=i%G.cols,r=Math.floor(i/G.cols);if(s.k==='crew')return[colX[c],D.crew[0]+8+r*136,G.BW,128];if(s.k==='cargo'||s.k==='flex')return[colX[c],D.cargo[0]+10+r*70,G.BW,64];return[colX[c],D.eng[0]+38+r*112,G.BW,106]};
  const bay=s=>{const[x,y,w,h]=bayBox(s),m=S.mods[s.id];
-  return`<g class="bay${selSlot===s.id?' on':''}${m?'':' empty'}" data-a="slot" data-id="${s.id}" tabindex="0" role="button" aria-label="${s.deck}: ${m?MODS[m].n:'empty bay'}"><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="rgba(0,0,0,0)"/>${modArt(m,x,y,w,h,podU[s.id]||[])}<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="4" class="bx" fill="none"/><rect x="${x+w/2-38}" y="${y+h-17}" width="76" height="15" rx="3" fill="#0b0f14" opacity=".78"/><text x="${x+w/2}" y="${y+h-5.5}" class="kbl">${m?MODS[m].s:'Empty bay'}</text></g>`};
+  return`<g class="bay${selSlot===s.id?' on':''}${m?'':' empty'}" data-a="slot" data-id="${s.id}" tabindex="0" role="button" aria-label="${s.deck}: ${m?MODS[m].n:'empty bay'}"><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="rgba(0,0,0,0)"/>${modArt(m,x,y,w,h,podU[s.id]||[])}<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="4" class="bx" fill="none"/>${(()=>{const l=m?MODS[m].s+(MK[m]&&slvl(s.id)>1?' '+MKN[slvl(s.id)].slice(3):''):'Empty';return`<rect x="${x+4}" y="${y+h-25}" width="${w-8}" height="22" rx="4" fill="#0b0f14" opacity=".9" stroke="${m?'#56616e':'#2a333d'}"/><text x="${x+w/2}" y="${y+h-9.5}" class="kbl2${m?'':' e'}"${l.length>12?` textLength="${w-18}" lengthAdjust="spacingAndGlyphs"`:''}>${l}</text>`})()}</g>`};
  const bandTop=D.cargo[0]+12+G.rows[1]*70,bandBot=bandTop+G.baseRows*30;
  let crates='';for(let i=0;i<C.cargo;i++){const row=Math.floor(i/(5*G.cols)),j=i%(5*G.cols),col=Math.floor(j/5),kk=j%5,xx=colX[col]+1+kk*22,yy=bandBot-28-row*30,f=u[i];
   crates+=f?crate(xx,yy,20,27,f):`<rect x="${xx+.5}" y="${yy+.5}" width="19" height="26" rx="1.5" fill="none" stroke="#2a333d" stroke-dasharray="3 3"/>`}
@@ -1114,10 +1120,10 @@ function shipSVG(){_sd=7;const C=effC(),G=shipGeo(C),{D,colX,xl,xr,il,ir,cx,yb}=
   else if(m==='reg')r+=`<circle cx="${tx}" cy="${ty}" r="22" fill="url(#kmetal)" stroke="#8fb4ff" stroke-width="1.2"/><rect x="${tx-8}" y="${ty-12}" width="16" height="24" rx="3" fill="#1d2a3d" stroke="#8fb4ff"/><circle cx="${tx}" cy="${ty-4}" r="3.5" fill="#8fb4ff" filter="url(#kglow)" class="blink"/>`;
   else r+=`<path d="M${tx-7} ${ty}h14M${tx} ${ty-7}v14" stroke="#6b7785" stroke-width="2"/>`;
   r+=`<circle cx="${tx}" cy="${ty}" r="30" class="bx" fill="none"/></g>`;
-  const lx=side<0?xl-200:tx+40;return r+`<text x="${lx}" y="${side<0?ty-56:ty-6}" class="kh">${s.deck.replace(' hardpoint','')}</text><text x="${lx}" y="${side<0?ty-38:ty+12}" class="ks">${m?MODS[m].s:'Empty mount'}</text>`};
+  const tl=m?MODS[m].s+(MK[m]&&slvl(s.id)>1?' '+MKN[slvl(s.id)].slice(3):''):'Empty',tw=Math.max(62,tl.length*8.6+16);return r+`<rect x="${tx-tw/2}" y="${ty+36}" width="${tw}" height="22" rx="4" fill="#0b0f14" opacity=".92" stroke="${m?'#56616e':'#2a333d'}"/><text x="${tx}" y="${ty+51.5}" class="kbl2${m?'':' e'}">${tl}</text>`};
  const scarPts=[[xr-10,D.cargo[0]+40],[xl+6,D.crew[0]+90],[xr-6,D.eng[0]+60],[xl+6,D.cargo[0]+90],[xr-10,D.flight[0]+120],[xl+6,D.drive[0]+40],[cx+20,yb+38],[cx-90,yb+38]];
  const scars=scarPts.slice(0,Math.ceil((hm-S.hull)/(hm/8.3)));
- const dl=(t,s,y)=>`<circle cx="${xl+2}" cy="${y}" r="3.5" fill="#7fc9e0"/><path d="M${xl} ${y}H${xl-56}" stroke="#3d4855"/><text x="${xl-200}" y="${y-4}" class="kt">${t}</text><text x="${xl-200}" y="${y+16}" class="ks">${s}</text>`;
+ const dl=(t,y,x0=il+6)=>{const w=t.length*8.4+18;return`<rect x="${x0}" y="${y-12}" width="${w}" height="22" rx="4" fill="#0b0f14" opacity=".92" stroke="#2f5a6b"/><text x="${x0+9}" y="${y+3.5}" class="kdeck">${t}</text>`};
  const sx=xr+44,sy=D.eng[0]+(D.eng[1]-D.eng[0])/2-30;
  const bar=(l,v,max,y,col)=>`<text x="${sx}" y="${y}" class="ks">${l}</text><text x="${sx+150}" y="${y}" class="ks" text-anchor="end" fill="#e8ebf0">${v} / ${max}</text><rect x="${sx}" y="${y+7}" width="150" height="7" rx="2" fill="#1a2129"/><rect x="${sx}" y="${y+7}" width="${(150*cl(v/max,0,1)).toFixed(1)}" height="7" rx="2" fill="${col}"/>`;
  const rcs=[[xl,D.flight[0]+128,-1],[xr,D.flight[0]+128,1],[xl,D.drive[0]-40,-1],[xr,D.drive[0]-40,1]].map(([x,y,s])=>`<rect x="${s>0?x:x-12}" y="${y-14}" width="12" height="28" rx="2" fill="url(#kmetal)" stroke="#56616e"/><path d="M${x+s*12} ${y-8}h${s*7}M${x+s*12} ${y+8}h${s*7}M${x+s*12} ${y}h${s*5}" stroke="#a9b7c7" stroke-width="2.5"/>`).join('');
@@ -1137,9 +1143,9 @@ function shipSVG(){_sd=7;const C=effC(),G=shipGeo(C),{D,colX,xl,xr,il,ir,cx,yb}=
  if(C.dish)deco+=`<path d="M${xr-30} 150 l50 -40" stroke="#8e98a6" stroke-width="3"/><ellipse cx="${xr+30}" cy="102" rx="34" ry="14" transform="rotate(-38 ${xr+30} 102)" fill="url(#kmetal)" stroke="#a9b7c7" stroke-width="1.5"/><circle cx="${xr+30}" cy="102" r="3" fill="#7fe3ff" filter="url(#kglow)"/>`;
  if(C.alien)deco+=[[xl+4,D.crew[0],xl+4,D.eng[1]],[xr-4,D.crew[0]+40,xr-4,D.eng[1]-40]].map(([a,b,c,d])=>`<path d="M${a} ${b} Q${a+(a<cx?-16:16)} ${(b+d)/2} ${c} ${d}" stroke="#9d7bff" stroke-width="2.5" fill="none" filter="url(#kglow)" opacity=".85"/>`).join('');
  const chev=[60,78].map(y=>`<path d="M${cx-60} ${y+20} L${cx} ${y} L${cx+60} ${y+20}" stroke="${C.stripe}" stroke-width="4" fill="none" opacity=".75"/>`).join('');
- const vbx=xl-210,vbw=G.HW+420,vbh=tip+30;
+ const vbx=xl-132,vbw=G.HW+264,vbh=g?tip+30:bellB+34;
  return`<svg viewBox="${vbx} 0 ${vbw} ${vbh}" role="img" aria-label="Cutaway of the ${S.name}">${kdefs(C,INNER,1)}
- <text x="${xl-200}" y="52" class="kn">${S.name}</text><text x="${xl-200}" y="76" class="ks">${C.n}-class ${C.role.toLowerCase()}</text>
+
  ${g?`<g class="flame2" style="transform-origin:${cx}px ${bellB}px"><path d="M${cx-90} ${bellB} Q${cx} ${tip+40} ${cx+90} ${bellB}Z" fill="url(#kplo)" filter="url(#ksoft)"/><path d="M${cx-78} ${bellB} Q${cx} ${tip} ${cx+78} ${bellB}Z" fill="url(#kplo)"/><path d="M${cx-46} ${bellB} Q${cx} ${bellB+(tip-bellB)*.6} ${cx+46} ${bellB}Z" fill="url(#kpli)"/>${g>=2?[0,1,2].map(i=>`<path d="M${cx} ${bellB+25+i*(tip-bellB)*.17}l9 9-9 9-9-9z" fill="#fff" opacity="${(.9-i*.25).toFixed(2)}" filter="url(#kglow)"/>`).join(''):''}</g>`:''}
  ${fins}${deco}
  <path d="M${cx-58} ${yb+45} L${cx+58} ${yb+45} L${cx+86} ${bellB} L${cx-86} ${bellB}Z" fill="url(#kbell)" stroke="#5a646f" stroke-width="1.5"/>${[0,1,2,3,4].map(i=>`<path d="M${cx-56-i*5.5} ${yb+58+i*19}H${cx+56+i*5.5}" stroke="#14181d" stroke-width="2.2"/>`).join('')}
@@ -1164,9 +1170,7 @@ function shipSVG(){_sd=7;const C=effC(),G=shipGeo(C),{D,colX,xl,xr,il,ir,cx,yb}=
  <path d="${INNER}" fill="none" stroke="#0b0f14" stroke-width="2" clip-path="url(#kcut)"/>
  ${rcs}${slotList().filter(s=>s.k==='hp').map((s,i)=>turret(s,hpSpots[i])).join('')}
  ${scars.map(([x,y])=>`<path d="M${x-6} ${y}l6-6 4 9 7-5 3 7" stroke="#ff7b72" stroke-width="2.2" fill="none" filter="url(#kglow)"/>`).join('')}
- ${dl('Flight deck','Cockpit, sensors',198)}${dl('Crew deck',`${C.bays[0]} bay${C.bays[0]>1?'s':''}`,D.crew[0]+(D.crew[1]-D.crew[0])/2+30)}${dl('Cargo hold',`${used()} / ${cap()} units`,D.cargo[0]+(D.cargo[1]-D.cargo[0])/2)}${dl('Engineering',`${C.bays[2]} bay${C.bays[2]>1?'s':''}`,D.eng[0]+(D.eng[1]-D.eng[0])/2+20)}${dl('Drive','Core, tanks',ry)}
- ${bar('Mass',S.fuel,tank(),sy,'#7fc9e0')}${bar('Hull',S.hull,hm,sy+46,S.hull<hm/2?'#ff7b72':'#7fc9e0')}
- <text x="${sx}" y="${sy+92}" class="ks">Drive</text><text x="${sx+150}" y="${sy+92}" class="ks" text-anchor="end" fill="${g?'#ff9fae':'#e8ebf0'}">${g?'Burning '+g+' g':'Idle'}</text>
+ ${dl('BRIDGE',D.flight[1]-20)}${dl('CREW',D.crew[0]+1)}${dl(`CARGO ${used()}/${cap()}`,D.cargo[0]+1)}${dl('ENGINEERING',D.eng[0]+1)}${dl(g?`DRIVE · ${g} G`:'DRIVE',D.drive[0]+14)}
  </svg>`}
 
 /* ---------- base cutaway ---------- */
@@ -1345,7 +1349,7 @@ function paneFac(){const P_=S.pol,sit=[];
  <details class="guide"><summary>How politics works</summary><p class="mut">Each pair of factions has a tension level from 0 to 100: Calm below 30, Strained from 30, Embargo from 60, Open conflict from 85. Incidents push tension up; time pulls it back toward calm. A major crisis brews every month or two. Most end in a blockade that lasts for weeks; some boil over into war. Wars end in a ceasefire.</p><p class="mut">You can push things along. Blockade runs and especially covert deliveries raise tension between the issuer and the target; deliver enough and you can start a war. War supply runs raise your standing with one side and cost you with the other.</p><p class="mut">Standing tiers: Hostile at −15 or below, Unfriendly from −14, Neutral from −4, Trusted from +5, Allied from +15. Cargo remembers where you bought it. Storing goods at your own base re-papers them as independent.</p></details>`}
 
 function render(){renderTop();renderLog();
- const bv=tab==='base'&&!!S.base,sv=tab==='ship'||bv;cv.hidden=sv;renderPortCard();$('.fig').classList.toggle('tall',sv);$('#shipview').hidden=!sv;if(sv)$('#shipview').innerHTML=bv?baseSVG():shipSVG();$('#legend').innerHTML=tab==='ship'?LEG_SHIP:bv?LEG_BASE:LEG_MAP;
+ const bv=tab==='base'&&!!S.base,sv=tab==='ship'||bv;cv.hidden=sv;renderPortCard();$('.fig').classList.toggle('tall',sv&&bv);$('.fig').classList.toggle('shipmode',sv&&!bv);$('#shipview').hidden=!sv;if(sv)$('#shipview').innerHTML=bv?baseSVG():shipView();$('#legend').innerHTML=tab==='ship'?LEG_SHIP:bv?LEG_BASE:LEG_MAP;
  for(const b of document.querySelectorAll('#tabs button'))b.classList.toggle('on',b.dataset.t===tab);
  const body={market:paneMarket,contracts:paneContracts,nav:paneNav,ship:paneShip,crew:paneCrew,fin:paneFin,base:paneBase,fac:paneFac}[tab]();$('aside').style.setProperty('--ta',{market:'#f0c45a',contracts:'#6fd3f0',nav:'#8fb4ff',ship:'#ff6b81',crew:'#5fd1a0',fin:'#4fd1c5',base:'#ff9a4d',fac:'#b49bff'}[tab]);
  $('#pane').innerHTML=(S.trip?transitBox():'')+body;draw()}
@@ -1401,6 +1405,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
   case'borrow':borrow(d.b,+d.n);break;case'lpay':lpay(d.id,+d.n);break;case'claim':claimBase();break;case'bbuild':bbuild(d.id);break;case'bstore':bstore(d.g);break;case'bload':bload(d.g);break;case'bfuel':bfuel();break;
   case'bsel':selB=d.id===selB?null:d.id;render();break;case'navto':sel=d.id;tab='nav';render();break;case'hire':hire(d.id);break;case'fire':fire(d.id);break;case'bonus':bonus(d.id);break;case'rm':unfit();break;
   case'settings':openSettings();break;case'expand':expand(d.k);break;case'rename':renameShip();break;case'upmod':upgradeMod();break;case'ency':openEncy(d.c,d.id);break;case'opt':optAct(d.k,d.v);break}});
+document.addEventListener('mouseover',e=>{const g=e.target.closest&&e.target.closest('#shipview [data-a="slot"]'),b=$('#shipbar');if(!b)return;b.innerHTML=slotInfo(g?g.dataset.id:selSlot)});
 document.addEventListener('input',e=>{if(e.target.id==='optvol'){OPT.vol=+e.target.value;saveOpt();const m=e.target.nextElementSibling;if(m)m.textContent=`Volume ${Math.round(OPT.vol*100)}%`;if(MG)MG.gain.value=OPT.vol*1.4}});
 document.addEventListener('change',e=>{if(e.target.id==='optvol')sfx('coin')});
 
