@@ -1,0 +1,1084 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Untitled Trade Game</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a working cockpit console, calm and readable, no clutter.
+   IDEA: the nav plot on a freighter's bridge display.
+   PICTURE: the live solar-system plot with moving stations and your burn line.
+   COLOUR and TYPE: deep space charcoal, cool orbit lines, one coral drive-flame accent; Chakra Petch + Inter.
+   LAYOUT: map left as the hero, tabbed console right, log under the map; stacks on narrow screens. */
+:root{color-scheme:dark;--bg:#0a1017;--panel:#111923;--panel2:#17212d;--line:#243142;--ink:#e8ebf0;--mut:#8e98a6;--acc:#ff5d73;--orb:#5f8fa3;--good:#5fd1a0;--bad:#ff7b72;--T:#8fb4ff;--M:#ff8a5c;--O:#d9c77e}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Chakra Petch",Inter,sans-serif;font-weight:600;margin:0;line-height:1.1}
+button{font:inherit;color:inherit;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:8px 12px;min-height:38px;cursor:pointer}
+button:hover:not(:disabled){border-color:var(--orb)}button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button:disabled{opacity:.4;cursor:not-allowed}
+button.pri{background:var(--acc);border-color:var(--acc);color:#1a0b0e;font-weight:600}
+button.sm{padding:4px 9px;min-height:34px;font-size:13px}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:10px 22px;padding:14px max(3vw,14px);background:linear-gradient(100deg,#111923 0%,#131d2b 55%,#1b1729 100%);position:relative}
+.top::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:linear-gradient(90deg,#8fb4ff,#b49bff 30%,#ff8a5c 60%,#d9c77e)}
+.top h1{background:linear-gradient(90deg,#fff,#ffd9de);-webkit-background-clip:text;background-clip:text;color:transparent}.top h1 small{-webkit-text-fill-color:var(--mut)}
+.st[data-c="1"] b{color:#f0c45a}.st[data-c="2"] b{color:#ff8a9a}.st[data-c="3"] b{color:#c9b8ff}.st[data-c="4"] b{color:#8fb4ff}.st[data-c="5"] b{color:#6fd3f0}
+.top h1{font-size:26px;letter-spacing:.02em}.top h1 small{display:block;font:500 12px Inter;color:var(--mut);letter-spacing:0}
+.stats{display:flex;flex-wrap:wrap;gap:8px 18px;margin-left:auto}
+.st{font-size:12px;color:var(--mut)}.st b{display:block;font:600 16px "Chakra Petch",Inter;color:var(--ink);white-space:nowrap}
+.grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:16px;padding:16px max(3vw,14px);max-width:1500px;margin:0 auto}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px}
+.fig{position:relative;min-height:min(70vh,620px)}.fig canvas{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair;border-radius:12px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;padding:10px 14px;font-size:12px;color:var(--mut);border-top:1px solid var(--line)}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+.log{margin-top:16px;padding:12px 14px;max-height:220px;overflow:auto;font-size:13px}
+.log div{padding:3px 0;border-bottom:1px solid #20262f}.log .d{color:var(--mut);display:inline-block;width:62px}
+.log div{display:flex;gap:8px;align-items:baseline}.log .d{flex:none;width:58px!important;white-space:nowrap}.log div::before{content:"";flex:none;width:6px;height:6px;border-radius:50%;background:#3d4855;transform:translateY(-1px)}
+.log .news{color:#f0d58a}.log .news::before{background:#f0c45a}.log .pol{color:#cfc2ff}.log .pol::before{background:#b49bff}.log .bad{color:var(--bad)}.log .bad::before{background:var(--bad)}.log .good{color:var(--good)}.log .good::before{background:var(--good)}
+.tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;padding:10px;border-bottom:1px solid var(--line)}
+.tabs button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 4px;font-size:12.5px;min-height:54px;border-color:transparent;background:#141d28;color:var(--mut)}
+.tabs button svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tabs button:hover:not(:disabled){color:var(--tc);border-color:color-mix(in srgb,var(--tc) 40%,transparent)}
+.tabs button.on{color:var(--tc);border-color:var(--tc);background:color-mix(in srgb,var(--tc) 14%,#111923)}
+.pane h3{color:var(--ta,#e8ebf0)}.where{border-bottom:1px solid color-mix(in srgb,var(--ta,#243142) 45%,transparent);padding-bottom:8px}
+.con{background:linear-gradient(180deg,#19242f,#141d27)}
+.chip{display:inline-block;padding:3px 10px;border-radius:99px;font-size:12px;font-weight:600;color:var(--cc);background:color-mix(in srgb,var(--cc) 16%,transparent);border:1px solid color-mix(in srgb,var(--cc) 50%,transparent)}
+.sit{border:1px solid color-mix(in srgb,var(--sc) 45%,transparent);background:color-mix(in srgb,var(--sc) 10%,#111923);border-radius:10px;padding:10px 12px;margin-bottom:8px}.sit b{color:var(--sc)}
+.relsvg{width:100%;height:auto;max-height:300px;display:block;margin:4px 0 8px}.rl{font:600 13px "Chakra Petch",sans-serif}.rs{font:500 11px Inter,sans-serif;fill:#a3adba}.rn{font:600 16px "Chakra Petch",sans-serif}
+.warl{animation:dash 1s linear infinite}@keyframes dash{to{stroke-dashoffset:-16}}
+.eta{font-size:12px;margin-top:3px}.eta .fu{color:#8fc9e0}.eta .fu.no{color:#ff9a8f}.eta.ok{color:#8fe0b8}.eta.no{color:#ff9a8f}.pl{font-weight:500}
+.howto{margin:8px 0 0;padding-left:18px;color:var(--mut);font-size:13px}.howto li{margin:5px 0}
+.gs{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:7px}
+.pane{padding:14px}
+.where{display:flex;justify-content:space-between;gap:10px;align-items:baseline;margin-bottom:10px;flex-wrap:wrap}
+.where h2{font-size:22px}.mut{color:var(--mut);font-size:13px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;font-weight:500;color:var(--mut);padding:6px 4px;border-bottom:1px solid var(--line)}
+td{padding:7px 4px;border-bottom:1px solid #20262f;vertical-align:middle}
+td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.up{color:var(--good)}.dn{color:var(--bad)}
+.acts{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}
+.con{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:8px;background:var(--panel2);display:flex;gap:10px;justify-content:space-between;align-items:center;flex-wrap:wrap}
+.tag{font-size:11px;padding:2px 7px;border-radius:99px;border:1px solid var(--line);margin-left:6px;color:var(--mut)}
+.tag{--tc:#a3adba;color:var(--tc);border-color:color-mix(in srgb,var(--tc) 60%,transparent);background:color-mix(in srgb,var(--tc) 12%,transparent)}.tag.rush{--tc:#ff5d73}.tag.seal{--tc:#ff9a4d}
+.bar{height:8px;background:#232a33;border-radius:9px;overflow:hidden;margin:4px 0 10px}.bar i{display:block;height:100%;background:var(--orb)}
+.row{display:flex;justify-content:space-between;gap:10px;font-size:13px}
+h3{font-size:16px;margin:16px 0 8px}
+.svc{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px}
+.svc button{text-align:left;font-size:13px}.svc button span{display:block;color:var(--mut);font-size:12px}
+.plist button{display:flex;justify-content:space-between;width:100%;margin-bottom:6px;text-align:left}
+.modal{position:fixed;inset:0;background:#05080cd0;display:grid;place-items:center;padding:16px;z-index:9}
+.modal[hidden]{display:none}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:22px;max-width:480px;width:100%}
+.box h2{font-size:22px;margin-bottom:10px}.box p{margin:0 0 16px;white-space:pre-line}
+.opts{display:flex;flex-direction:column;gap:8px}
+.transit{padding:12px;border:1px solid var(--acc);border-radius:10px;margin-bottom:12px;background:#2a1a1f}
+.shipview{position:absolute;inset:0;padding:8px}.shipview[hidden]{display:none}
+.shipview svg{width:100%;height:100%;display:block}
+.bay{cursor:pointer}.bay .bx{fill:none;stroke:#3d4855;stroke-width:1.5;transition:stroke .15s}
+.bay.empty .bx{stroke-dasharray:4 3}
+.bay:hover .bx,.bay:focus .bx{stroke:#7fc9e0}.bay:focus{outline:none}
+.bay.on .bx{stroke:#ff5d73;stroke-width:2.5;filter:drop-shadow(0 0 4px #ff5d73)}
+.bl{font:500 10.5px Inter,sans-serif;fill:#d5dce5;text-anchor:middle}
+.dl{font:500 12px Inter,sans-serif;fill:#8e98a6}.dt{font:600 24px "Chakra Petch",sans-serif;fill:#e8ebf0}
+.hud{font:500 11.5px "Chakra Petch",sans-serif;fill:#7fc9e0}.hudv{font:600 15px "Chakra Petch",sans-serif;fill:#e8ebf0}
+.reg{font:600 8px "Chakra Petch",sans-serif;fill:#8e98a6;letter-spacing:.12em}
+.ci{font:600 8px "Chakra Petch",sans-serif;text-anchor:middle}.crew{pointer-events:none}
+.spin{transform-origin:400px 516px;animation:spin 3s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+.blink{animation:bk 1.8s steps(1) infinite}@keyframes bk{50%{opacity:.15}}
+.flame{transform-origin:400px 650px;animation:fl .11s infinite alternate}
+@keyframes fl{to{transform:scaleY(.84)}}
+@media(prefers-reduced-motion:reduce){.flame,.spin,.blink,.flame2,.spin2,.warl{animation:none}}
+.crewc{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:12px;align-items:start;border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:8px;background:var(--panel2)}
+.av{display:block;border-radius:10px}.cn{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.pips{display:inline-flex;gap:3px}.pips i{width:8px;height:8px;border-radius:2px;background:#2a323d}.pips i.on{background:var(--acc)}
+.mrow{display:flex;align-items:center;gap:8px;margin-top:4px}.bar.sm{flex:1;margin:0;height:6px}
+.quest{margin-top:6px;font-size:12px;padding:5px 8px;border-left:2px solid var(--O);background:#1d1c17;border-radius:0 6px 6px 0}
+.ca{display:flex;flex-direction:column;gap:6px;align-items:flex-end}
+details.guide{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}summary{cursor:pointer;color:var(--mut);min-height:32px}
+@media(max-width:480px){.crewc{grid-template-columns:48px minmax(0,1fr)}.ca{grid-column:1/-1;flex-direction:row;justify-content:flex-end;align-items:center}}
+.fig.tall{min-height:1000px}@media(max-width:900px){.fig.tall{min-height:min(1000px,150vw)}}
+.kn{font:600 26px "Chakra Petch",sans-serif;fill:#e8ebf0}.kt{font:600 21px "Chakra Petch",sans-serif;fill:#e8ebf0}
+.ks{font:500 14px Inter,sans-serif;fill:#8e98a6}.kh{font:600 15px "Chakra Petch",sans-serif;fill:#7fc9e0}
+.kbl{font:600 11.5px Inter,sans-serif;fill:#d5dce5;text-anchor:middle}.kci{font:600 10px "Chakra Petch",sans-serif;text-anchor:middle}
+.flame2{transform-origin:450px 1078px;animation:fl .11s infinite alternate}.spin2{transform-origin:450px 868px;animation:spin 3s linear infinite}
+.con.selc{border-color:var(--acc)}
+.capc{border-color:color-mix(in srgb,#f0c45a 55%,transparent);background:linear-gradient(180deg,#221f17,#16181c)}
+.otag{display:block;font-size:11.5px;font-weight:500;margin-top:3px;opacity:1}.otag.pos{color:#5fd1a0}.otag.neg{color:#ff9a8f}.otag.why{color:#a3adba}
+#mo button.pri .otag.pos{color:#0f3d2a}#mo button.pri .otag.neg{color:#5a1018}#mo button{text-align:left;padding:10px 14px}#mo button:disabled{opacity:.45}
+.hbtn{display:flex;gap:6px}
+.setg{display:flex;flex-direction:column;gap:14px;margin-bottom:16px}.setg h4{margin:0 0 6px;font:600 12px Inter;letter-spacing:.08em;text-transform:uppercase;color:var(--mut)}
+.seg{display:flex;gap:6px;flex-wrap:wrap}.seg button{flex:1;min-width:80px}.seg button.on{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 14%,var(--panel2))}
+.setg input[type=range]{width:100%;accent-color:var(--acc)}.setg .mut{font-size:12.5px;margin-top:4px}
+.sfxb{min-height:34px;padding:4px 8px;display:grid;place-items:center;color:var(--mut)}.sfxb svg{width:18px;height:18px}
+.capw{display:flex;gap:14px;align-items:center;border:1px solid color-mix(in srgb,#f0c45a 50%,transparent);background:linear-gradient(180deg,#221f17,#16181c);border-radius:12px;padding:10px 14px;margin:0 0 14px}
+.capw b{display:block;font-size:17px}.capw .mut{font-size:13px}.capw .g{color:#f0d58a;font-size:13px}
+.clog{border:1px solid var(--line);border-radius:12px;background:#0f151c;padding:12px 14px;margin:0 0 16px}
+.clog h4{margin:0 0 8px;font:600 13px Inter;letter-spacing:.08em;text-transform:uppercase;color:var(--mut)}
+.clog .gr{display:grid;grid-template-columns:1fr 1fr;gap:8px 16px}.clog .gr div{display:flex;flex-direction:column}.clog .gr span{font-size:12px;color:var(--mut)}.clog .gr b{font-size:17px;font-variant-numeric:tabular-nums}
+.clog .ep{margin:10px 0 0;font-style:italic;color:#c9d1db;font-size:14px}
+.ngp{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);margin:-6px 0 6px}
+.ngo{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-bottom:12px}
+.ngo button{text-align:left;padding:10px 12px;line-height:1.3}.ngo button small{display:block;color:var(--mut);font-size:12px;margin-top:2px}
+.ngo button.on{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 14%,var(--panel2))}
+.ngd{border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:#0f151c;min-height:96px;margin-bottom:14px}
+.ngd h3{margin:0 0 4px;font-size:17px}.ngd p{margin:0 0 8px}.ngd .mut{font-size:13px}
+.ngs{display:flex;flex-wrap:wrap;gap:6px}.ngs span{font-size:12px;border:1px solid var(--line);border-radius:6px;padding:2px 8px;color:#c9d1db}
+.ngi{display:flex;gap:8px;margin-bottom:14px}.ngi input{flex:1;min-width:0;font:inherit;font-size:17px;color:var(--ink);background:#0f1620;border:1px solid var(--line);border-radius:8px;padding:9px 12px}
+.ngn{display:flex;justify-content:space-between;gap:8px}.ngn button{min-width:110px}
+.fit{border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:14px;background:#12171d}
+.fit h3{margin:2px 0 6px}.fit p{margin:0 0 10px;font-size:13px}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}.fig{min-height:380px}}
+@media(max-width:560px){.stats{margin-left:0}.hide-s{display:none}}
+</style></head><body>
+<header class="top">
+  <h1><span id="shipname">Halcyon Debt</span><small id="shipsub">&nbsp;</small></h1>
+  <div class="stats" id="stats"></div><div class="hbtn"><button class="sfxb" id="sfxb" data-a="sfx" aria-label="Toggle sound"></button><button class="sfxb" data-a="settings" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button></div><input type="file" id="impf" accept=".json,application/json" hidden>
+</header>
+<main class="grid">
+  <section>
+    <div class="card">
+      <div class="fig"><canvas id="map" aria-label="Solar system map. Tap a station to set course."></canvas><div id="shipview" class="shipview" hidden></div></div>
+      <div class="legend" id="legend"></div>
+    </div>
+    <div class="card log" id="log"></div>
+  </section>
+  <aside class="card">
+    <div class="tabs" id="tabs">
+      <button data-a="tab" data-t="market" style="--tc:#f0c45a"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11M10 20V5M16 20v-7M21 20H3"/></svg>Market</button>
+      <button data-a="tab" data-t="contracts" style="--tc:#6fd3f0"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h7M9 8h4"/></svg>Contracts</button>
+      <button data-a="tab" data-t="nav" style="--tc:#8fb4ff"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg>Navigate</button>
+      <button data-a="tab" data-t="ship" style="--tc:#ff6b81"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2c3 3 4 7 4 11l-4 3-4-3c0-4 1-8 4-11z"/><path d="M8 13l-3 4h4M16 13l3 4h-4M10 19l2 3 2-3"/></svg>Ship</button>
+      <button data-a="tab" data-t="crew" style="--tc:#5fd1a0"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6M15 20c0-2.6 1.4-4.5 4-4.5s3 1.5 3 4.5"/></svg>Crew</button>
+      <button data-a="tab" data-t="fin" style="--tc:#4fd1c5"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9l9-5 9 5M5 10v8M10 10v8M14 10v8M19 10v8M3 20h18"/></svg>Finance</button>
+      <button data-a="tab" data-t="base" style="--tc:#ff9a4d"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 15c0-5 3.5-9 8-9s8 4 8 9-3.5 6-8 6-8-1-8-6z"/><path d="M9 13h6v5H9z"/></svg>Base</button>
+      <button data-a="tab" data-t="fac" style="--tc:#b49bff"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4M5 4h12l-2 4 2 4H5"/></svg>Factions</button>
+    </div>
+    <div class="pane" id="pane"></div>
+  </aside>
+</main>
+<div class="modal" id="modal" hidden><div class="box" role="dialog" aria-modal="true"><h2 id="mt"></h2><p id="mx"></p><div id="mex"></div><div class="opts" id="mo"></div></div></div>
+<script>
+{
+const $=s=>document.querySelector(s);
+const AU=1.496e11,G=9.81,DAY=86400,KEY='trade-save-v1';
+const FN={T:'Terran Concord',M:'Mars Directorate',O:'Outer Reach Union',N:'Independent'};
+const NAVY={T:{p:'TCN',n:['Resolute','Mandela','Vigilant','Tereshkova','Constant','Okonkwo','Sentinel','Armstrong','Dauntless','Hypatia','Steadfast','Yeager']},
+ M:{p:'MDN',n:['Olympus','Tharsis','Ares Ascendant','Valles','Hellas','Red Dawn','Deimos Watch','Iron Patience','Burroughs','Schiaparelli','Arcadia','Noctis']},
+ O:{p:'ORF',n:['Long Way Home','Rock Salt','Beltalowda','Old Mother','Ice Road','Hungry Dark','Free Air','Last Water','Spin Gravity','No Gods','Hard Vacuum','Tumbler']}};
+const WS=f=>{const N=NAVY[f];return N?`${N.p} ${pick(N.n)}`:'an unmarked ship'};
+const FC={T:'#8fb4ff',M:'#ff8a5c',O:'#d9c77e',N:'#b8c0cc'};
+const GOODS=[{id:'water',n:'Water ice',b:40},{id:'food',n:'Food',b:90},{id:'metals',n:'Refined metals',b:130},{id:'mach',n:'Machinery',b:230},{id:'med',n:'Medical supplies',b:320},{id:'elec',n:'Electronics',b:390},{id:'he3',n:'Helium-3',b:520},{id:'lux',n:'Luxuries',b:640}];
+const PORTS=[
+ {id:'luna',n:'Luna Yards',f:'T',r:1.0,P:365.25,a0:20,yard:1,fp:34,m:{elec:.65,lux:.6,med:.7,metals:1.35,water:1.3,he3:1.45,food:.9}},
+ {id:'mars',n:'Mars Orbital',f:'M',r:1.52,P:687,a0:75,yard:1,fp:30,m:{mach:.65,elec:.8,water:1.5,food:1.4,metals:1.2,lux:1.2}},
+ {id:'eros',n:'Eros Dock',f:'M',r:1.46,P:643,a0:200,fp:28,m:{metals:.7,food:1.45,med:1.5,lux:1.3}},
+ {id:'vesta',n:'Vesta Hub',f:'O',r:2.36,P:1325,a0:300,fp:24,m:{metals:.6,food:1.4,elec:1.35,med:1.3}},
+ {id:'ceres',n:'Ceres Ring',f:'O',r:2.77,P:1681,a0:140,fp:18,m:{water:.55,food:1.5,med:1.45,mach:1.35,lux:1.25}},
+ {id:'pallas',n:'Pallas Foundry',f:'O',r:2.77,P:1686,a0:250,yard:1,fp:22,m:{metals:.65,mach:.75,water:1.35,food:1.35,elec:1.2}},
+ {id:'gany',n:'Ganymede Station',f:'O',r:5.2,P:4333,a0:110,yard:1,fp:20,m:{food:.6,water:.75,mach:1.45,elec:1.4,med:1.45,metals:1.2}},
+ {id:'titan',n:'Titan Deep',f:'O',r:9.58,P:10759,a0:330,fp:16,m:{he3:.55,water:.7,food:1.5,mach:1.55,med:1.6,elec:1.5,lux:1.6}},
+ {id:'freehold',n:'Freehold',on:'Freehold',pn:'Freehold Exchange',f:'N',r:5.2,P:4333,a0:170,site:1,claim:150000,perk:'trade',fp:22,m:{food:1.3,mach:1.3,elec:1.25,metals:.8,water:.9}},
+ {id:'hygiea',n:'Hygiea Rock',on:'Hygiea Rock',pn:'Hygiea Station',f:'N',r:3.14,P:2031,a0:40,site:1,claim:120000,perk:'refine',fp:18,m:{water:.6,metals:.75,food:1.4,med:1.4,elec:1.3}},
+ {id:'phoebe',n:'Phoebe Reach',on:'Phoebe Reach',pn:'Phoebe Port',f:'N',r:9.58,P:10759,a0:290,site:1,claim:180000,perk:'lab',fp:16,m:{water:.65,he3:.7,food:1.55,mach:1.5,lux:1.5}}];
+const GC={water:'#6fd3f0',food:'#9bd36b',metals:'#a3adba',mach:'#f0c45a',med:'#ff8fb1',elec:'#8fb4ff',he3:'#b49bff',lux:'#ffcf6b'};
+const BURNS=[{g:.3,n:'Cruise'},{g:1,n:'Standard'},{g:2,n:'Hard'},{g:3,n:'Crash'}];
+const MODS={
+ quarters:{n:'Extra quarters',s:'Quarters',k:'crew',c:10000,d:'Two more bunks. Tight, but they fit. +2 crew berths.'},
+ couch:{n:'Crash couches',s:'Couches',k:'crew',c:16000,d:'Gel couches with injector rigs. Halves crew strain on hard burns.'},
+ galley:{n:'Galley & rec room',s:'Galley',k:'crew',c:12000,d:'Real food and somewhere to eat it. Morale recovers faster and drops half as much on hard burns.'},
+ medbay:{n:'Medbay',s:'Medbay',k:'crew',c:18000,d:'Autodoc and a proper surgical bay. Faster recovery; injuries cost half as much.'},
+ pod:{n:'Cargo pod',s:'Cargo pod',k:'cargo',c:22000,d:'Bolt-on cargo pod. +15 units of hold space.',multi:1},
+ hidden:{n:'Shielded compartment',s:'Hidden hold',k:'cargo',c:15000,d:'Shielded against standard scans and absent from the manifest. Holds 10 units; anything you move inside is much harder for customs and patrols to find.'},
+ tank:{n:'Reaction mass tank',s:'Big tank',k:'eng',c:14000,d:'Auxiliary reaction mass tank. +60 capacity.'},
+ tune:{n:'Drive tuning',s:'Drive tune',k:'eng',c:20000,d:'Drive tuned past factory spec. 15% less reaction mass per burn.'},
+ drones:{n:'Repair drones',s:'Drones',k:'eng',c:17000,d:'Maintenance drones that crawl the hull in flight. Repairs 2 hull per day.'},
+ pdc:{n:'Point-defence cannons',s:'PDC',k:'hp',c:28000,d:'Point-defence cannons. Better odds running from pirates, and the option to stop running.'},
+ comms:{n:'Long-range comms array',s:'Comms',k:'hp',c:16000,d:'High-gain comm array. Halves the relay delay on remote market data.'}};
+const KIND={crew:'crew module',cargo:'cargo module',eng:'engineering module',hp:'hardpoint mount'};
+const P=id=>PORTS.find(p=>p.id===id),GD=id=>GOODS.find(g=>g.id===id);
+const rnd=(a,b)=>a+Math.random()*(b-a),ri=(a,b)=>Math.floor(rnd(a,b+1)),pick=a=>a[Math.floor(Math.random()*a.length)];
+const cl=(v,a,b)=>Math.max(a,Math.min(b,v));
+const fmt=n=>Math.round(n).toLocaleString('en-US')+' cr';
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let S,tab='market',sel=null,selSlot=null,busy=false,animDay=0,hits=[],mOpts=[];
+const has=id=>Object.values(S.mods).includes(id),count=id=>Object.values(S.mods).filter(m=>m===id).length;
+const YARDS=PORTS.filter(x=>x.yard).map(x=>x.n).join(', ');
+/* ---------- ship classes ---------- */
+const CLASSES={
+ watney:{n:'Watney',role:'Light freighter',tier:'start',cargo:30,tank:120,hull:100,bays:[2,2,2],hp:2,berths:4,price:180000,loan:120000,fuel:1,maxg:3,nose:'dome',hc:['#6f7c8a','#4b5764','#36404b','#1b2128'],stripe:'#ff5d73',d:'Workhorse light freighter. Nothing special, nothing missing. Half the Belt learned to fly on one.'},
+ pox:{n:'Poxleitner',role:'Courier',tier:'start',cargo:18,tank:140,hull:80,bays:[1,1,2],hp:1,berths:3,price:140000,loan:95000,fuel:.8,strain:.8,maxg:3,nose:'wedge',hc:['#7c8796','#56606d','#3a434e','#1d232a'],stripe:'#ff5d73',d:'Courier hull: all drive, not much hold. Built for people paid by the hour. 20% less reaction mass, easier on the crew.'},
+ mule:{n:'Mule',role:'Hauler',tier:'start',cargo:45,tank:110,hull:120,bays:[1,3,1],hp:1,berths:3,price:200000,loan:140000,fuel:1.15,maxg:2,nose:'blunt',hc:['#7d7563','#5a5446','#3f3b31','#1f1d18'],stripe:'#c9b66a',d:'Slab-sided hauler. Slow, thirsty and rated to 2 g, not a fraction more. The hold makes up for it. 15% more reaction mass.'},
+ stewart:{n:'Stewart',role:'Mid freighter',tier:'buy',cargo:60,tank:180,hull:140,bays:[2,3,2],hp:2,berths:6,price:250000,yards:['luna','mars'],fuel:1,maxg:3,nose:'dome',hc:['#7a8796','#55616e','#3b4552','#1c2229'],stripe:'#7fc9e0',d:'Mid-sized freighter with room to grow. The ship most captains mean when they say “someday.”'},
+ holden:{n:'Holden',role:'Blockade runner',tier:'buy',cargo:35,tank:160,hull:180,bays:[2,2,2],hp:4,berths:5,price:320000,yards:['mars'],fuel:1,maxg:3,nose:'wedge',armor:1,hidden:1,hc:['#5f6a74','#424b55','#2e353d','#15191e'],stripe:'#ff8a5c',d:'Ex-patrol hull refitted for private use. Heavy armour, four mounts, and a 15-unit shielded compartment nobody lists on the manifest.'},
+ ryland:{n:'Ryland',role:'Long-range cutter',tier:'buy',cargo:40,tank:300,hull:110,bays:[2,2,2],hp:2,berths:5,price:380000,yards:['gany'],fuel:.85,comms:1,maxg:3,nose:'dome',pods:1,hc:['#8a96a3','#64707d','#46505b','#20262c'],stripe:'#5fd1a0',d:'Long-range cutter built for the outer system. 15% less reaction mass and a comm array that hears farther than most.'},
+ ripley:{n:'Ripley',role:'Bulk hauler',tier:'buy',cargo:120,tank:260,hull:200,bays:[3,5,3],hp:2,berths:8,price:550000,yards:['pallas'],fuel:1.25,maxg:2,cols:3,nose:'blunt',hc:['#857b66','#5f5848','#433e33','#201e19'],stripe:'#c9b66a',d:'A bulk hauler the size of a small station. 25% more reaction mass, burns capped at 2 g, and a hold that pays for all of it.'},
+ wraith:{n:'Wraith',role:'Stealth corvette',tier:'salvage',cargo:30,tank:160,hull:150,bays:[2,2,2],hp:3,berths:5,value:300000,fuel:1,maxg:3,stealth:1,nose:'wedge',hc:['#3c434c','#2a3038','#1d2228','#0d1013'],stripe:'#56616e',d:'Decommissioned navy stealth hull with a transponder history nobody can trace. Pirates and patrols find you half as often.'},
+ oracle:{n:'Oracle',role:'Survey ship',tier:'salvage',cargo:40,tank:200,hull:100,bays:[2,2,2],hp:2,berths:5,value:300000,fuel:1,maxg:3,live:1,nose:'dome',dish:1,hc:['#9aa4ae','#727c87','#525b65','#262b31'],stripe:'#7fe3ff',d:'Survey ship from a research program nobody admits funding. Her sensors read market traffic in real time, anywhere.'},
+ monarch:{n:'Monarch',role:'Luxury yacht',tier:'salvage',cargo:25,tank:150,hull:110,bays:[3,1,2],hp:1,berths:6,value:320000,fuel:1,maxg:3,vip:1,floor:40,nose:'dome',trim:1,hc:['#d8d2c4','#a69f90','#7a7466','#3a3730'],stripe:'#d9b45f',d:'Somebody’s private yacht, real wood panelling and all. Crew morale never falls below 40, and wealthy passengers pay to be seen aboard.'},
+ leviathan:{n:'Leviathan',role:'Unknown prototype',tier:'salvage',cargo:50,tank:200,hull:160,bays:[2,3,3],hp:2,berths:6,value:420000,fuel:.6,maxg:3,strange:1,nose:'wedge',alien:1,hc:['#4a4f63','#353a4b','#252836','#111219'],stripe:'#9d7bff',d:'No registry. No builder of record. Burns 40% less reaction mass than she should. The crew says she hums.'}};
+const SALV_NAMES={wraith:['Quiet Ember','Nightjar','Grey Lantern'],oracle:['Long Listen','Far Seeker','Patient Eye'],monarch:['Gilded Hour','Velvet Tide','Silver Promise'],leviathan:['Nameless']};
+const SHIP_NAMES=['Long Odds','Second Wind','Cold Comfort','Margin Call','Small Mercy','Fair Weather','Late Fee','Low Tide','Stray Dog','Good Intentions','Overdraft','Iron Patience'];
+const CL=()=>CLASSES[S.cls||'watney'],flag=k=>!!CL()[k];
+const HPN=['Port hardpoint','Starboard hardpoint','Port hardpoint, aft','Starboard hardpoint, aft'];
+function slotList(cls){const C=CLASSES[cls||S.cls],o=[],nm=['crew','cargo','eng'],dk=['Crew deck','Cargo hold','Engineering'],pre=['c','g','e'];
+ C.bays.forEach((n,k)=>{for(let i=0;i<n;i++)o.push({id:pre[k]+i,k:nm[k],deck:`${dk[k]}, bay ${i+1}`})});
+ for(let i=0;i<C.hp;i++)o.push({id:'h'+i,k:'hp',deck:HPN[i]});return o}
+const SLOT=id=>slotList().find(s=>s.id===id);
+const hullMax=()=>CL().hull,shipVal=c=>Math.round(((c?CLASSES[c]:CL()).price||(c?CLASSES[c]:CL()).value)*.6);
+const statLine=c=>`Cargo ${c.cargo} · Mass ${c.tank} · Hull ${c.hull} · Bays ${c.bays.join('/')} · ${c.hp} mount${c.hp>1?'s':''} · ${c.berths} berths`;
+const hid=()=>hidCap()>0;
+const hidCap=()=>(has('hidden')?10:0)+(flag('hidden')?15:0);
+const hidUsed=()=>S.con.filter(c=>c.hid).reduce((a,c)=>a+c.q,0)+Object.values(S.cargo).reduce((a,c)=>a+Math.min(c.h||0,c.q),0);
+function hideCon(id){const c=S.con.find(x=>x.id===id);if(!c||busy)return;if(c.hid){c.hid=0;log(`Moved the sealed crates for ${P(c.to).n} out of the hidden compartment.`)}else{if(hidUsed()+c.q>hidCap())return;c.hid=1;log(`Moved the sealed crates for ${P(c.to).n} into the hidden compartment.`)}save();render()}
+function hideGood(g,n){const c=S.cargo[g];if(!c||busy)return;c.h=Math.min(c.h||0,c.q);if(n>0){const k=Math.min(n,c.q-c.h,hidCap()-hidUsed());if(k<=0)return;c.h+=k}else{c.h=Math.max(0,c.h+n)}save();render()}
+function contraFind(F,rate,hrate){const out=[];if(!FAC.includes(F))return out;const hidLeft={};for(const g in S.cargo)hidLeft[g]=Math.min(S.cargo[g].h||0,S.cargo[g].q);
+ for(const e of contraband(F)){const h=Math.min(hidLeft[e.g],e.n);hidLeft[e.g]-=h;const v=e.n-h;if(v>0&&Math.random()<rate)out.push({g:e.g,x:e.x,n:v,hid:0});if(h>0&&Math.random()<hrate)out.push({g:e.g,x:e.x,n:h,hid:1})}return out}
+
+/* ---------- banks ---------- */
+const BANKS={T:{n:'Terran Concord Bank',f:'T',at:['luna'],rate:[.008,.006,.0045],max:[100000,250000,500000]},M:{n:'Mars Directorate Credit',f:'M',at:['mars','eros'],rate:[.01,.0075,.0055],max:[80000,200000,400000]},O:{n:'Outer Reach Co-op',f:'O',at:['ceres','vesta','pallas','gany'],rate:[.012,.009,.007],max:[60000,150000,300000]},X:{n:'Blackline Private Lending',f:null,at:null,rate:[.03,.03,.03],max:[60000,60000,60000]}};
+const bTier=b=>{const f=BANKS[b].f;if(!f)return 0;const r=S.rep[f];const t=r<0?-1:r<5?0:r<15?1:2;return b==='M'&&t>=0&&S.cap&&S.cap.bg==='mars'?Math.min(2,t+1):t};
+const banksHere=()=>P(S.at).site?['X']:Object.keys(BANKS).filter(b=>!BANKS[b].at||BANKS[b].at.includes(S.at));
+const owed=b=>S.loans.filter(l=>l.bank===b&&!l.start).reduce((a,l)=>a+l.p,0),debt=()=>S.loans.reduce((a,l)=>a+l.p,0);
+const canBorrow=b=>{const t=bTier(b);return t<0?0:Math.max(0,BANKS[b].max[t]-owed(b))};
+function newLoan(b,amt,why){const rate=BANKS[b].rate[Math.max(0,bTier(b))]*(1-.04*(capSk('neg')-1));const l={id:Math.random().toString(36).slice(2,8),bank:b,p:amt,rate,pay:Math.round(amt*(rate+1/40)/10)*10,next:S.day+30,missed:0,why:why||''};S.loans.push(l);return l}
+function borrow(b,amt){if(busy||amt>canBorrow(b))return;newLoan(b,amt,'Unsecured credit line');S.cr+=amt;log(`${BANKS[b].n}: ${fmt(amt)} credited to your account.`);save();render()}
+function lpay(id,n){const l=S.loans.find(x=>x.id===id);if(!l||busy)return;const a=Math.min(n||l.p,l.p,Math.max(0,S.cr));if(a<=0)return;S.cr-=a;l.p-=a;log(`${BANKS[l.bank].n}: ${fmt(a)} paid against principal.`);if(l.p<=0){S.loans=S.loans.filter(x=>x!==l);log(`${BANKS[l.bank].n}: note cleared.`,'good')}checkWin();save();render()}
+function payLoans(){for(const l of S.loans.slice()){if(S.day<l.next)continue;const B=BANKS[l.bank],int=Math.round(l.p*l.rate),due=Math.min(l.pay,l.p+int);
+  if(S.cr>=due){S.cr-=due;l.p=Math.max(0,l.p+int-due);l.missed=0;if(B.f)S.rep[B.f]+=1;log(`${B.n}: payment of ${fmt(due)} cleared. ${fmt(l.p)} outstanding.`)}
+  else{l.missed++;l.p+=int+1500;if(B.f)S.rep[B.f]-=4;else{const x=Math.round(Math.max(0,S.cr)*.25);S.cr-=x;loseCargo(.3);log(`Blackline enforcers met you at the dock. They took ${fmt(x)} and part of the cargo.`,'bad')}log(`${B.n}: payment missed (${l.missed} of 3 consecutive). Late fee of 1,500 cr applied.`,'bad')}
+  l.next+=30;if(l.missed>=3)return gameOver(`Three consecutive missed payments. ${B.n} has filed a lien and seized the ${S.name}. Your registry is void.`);
+  if(l.p<=0){S.loans=S.loans.filter(x=>x!==l);log(`${B.n}: note cleared.`,'good')}}
+ checkWin()}
+
+/* ---------- home base ---------- */
+const PERKS={trade:'Crossroads traffic: trade office earns 50% more',refine:'Ice-rich rock: refinery output up 50%',lab:'Deep-space quiet: better odds boarding derelicts'};
+const BMODS={
+ dock:{n:'Docking ring',c:30000,max:3,d:l=>`Pressurised ring with its own fuel line. Refuel and repairs ${20*l}% cheaper at home.`},
+ ware:{n:'Warehouse',c:25000,max:3,d:l=>`Sealed storage cut into the rock. Holds ${40*l} units of cargo.`},
+ shop:{n:'Machine shop',c:35000,max:1,d:()=>'Machine shop with a cradle for the ship. Fit and remove modules at home.'},
+ refine:{n:'Refinery',c:40000,max:3,d:l=>`Ice cracker and electrolysis plant. Makes about ${Math.round(3*l*(bperk()==='refine'?1.5:1))} reaction mass a day.`},
+ quarters:{n:'Crew quarters',c:30000,max:3,d:l=>`Real bunks in real quiet. Free shore leave, faster recovery and better recruits at home.`},
+ relay:{n:'Comms relay',c:35000,max:3,d:l=>`Tightbeam link to the main comm network. Relay delay on market data cut by ${25*l}%.`},
+ hangar:{n:'Hangar',c:60000,max:3,d:l=>`Pressurised hangar. Berths ${l} extra ship${l>1?'s':''}.`},
+ trade:{n:'Trade office',c:45000,max:3,d:l=>`Office space leased to independent brokers. Earns ${tradeInc(l)} cr a day.`},
+ defense:{n:'Defence grid',c:40000,max:3,d:l=>l>=3?'Surface PDC emplacements. Raids almost never get through.':`Surface PDC emplacements. Raids ${30*l}% less likely.`},
+ lab:{n:'Research lab',c:50000,max:1,d:()=>'Research lab. Better odds boarding derelicts; studies anomalous salvage.'}};
+const bperk=()=>S.base?P(S.base.site).perk:null,bl=k=>S.base?S.base.mods[k]||0:0,atBase=()=>!!(S.base&&S.base.site===S.at&&!S.trip);
+const tradeInc=l=>Math.round(150*l*(bperk()==='trade'?1.5:1)),bCost=k=>Math.round(BMODS[k].c*(1+bl(k)*.8));
+const upkeep=()=>2000+800*Object.values(S.base.mods).reduce((a,b)=>a+b,0),wareCap=()=>40*bl('ware'),wareUsed=()=>Object.values(S.base.ware).reduce((a,c)=>a+c.q,0);
+const isYard=pid=>!!(P(pid).yard||(S.base&&S.base.site===pid&&bl('shop')));
+function resetSites(){for(const p of PORTS)if(p.pn){p.site=1;p.f='N';p.n=p.on}}
+function convertSite(id,announce){const p=P(id);p.site=0;p.f='N';p.n=p.pn;if(announce){genBoard(id);log(`Bulletin: ${p.on} has registered as a free port under the name ${p.pn}.`,'news')}}
+function claimBase(){const p=P(S.at);if(!p.site||S.base||busy||S.cr<p.claim)return;S.cr-=p.claim;S.base={site:p.id,mods:{},ware:{},fuel:0,next:S.day+30,hangar:[]};
+ S.conv=PORTS.filter(q=>q.site&&q.id!==p.id).map(q=>({id:q.id,day:S.day+ri(30,60),done:0}));genBoard(p.id);
+ log(`Claim registered on ${p.n}. Base of operations established.`,'good');save();render()}
+function bbuild(k){if(!atBase()||busy)return;const c=bCost(k);if(bl(k)>=BMODS[k].max||S.cr<c)return;S.cr-=c;S.base.mods[k]=bl(k)+1;log(`Base: ${BMODS[k].n} ${bl(k)>1?'upgraded to level '+bl(k):'online'}.`,'good');if(k==='quarters')genHire(S.at);save();render()}
+function bstore(g){if(!atBase())return;const c=S.cargo[g];if(!c)return;const n=Math.min(c.q,wareCap()-wareUsed());if(n<=0)return;const w=S.base.ware[g]||(S.base.ware[g]={q:0,cost:0});w.cost=(w.cost*w.q+c.cost*n)/(w.q+n);w.q+=n;takeOrig(c,n,null);c.q-=n;if(c.q<=0)delete S.cargo[g];save();render()}
+function bload(g){if(!atBase())return;const w=S.base.ware[g];if(!w)return;const n=Math.min(w.q,cap()-used());if(n<=0)return;const c=S.cargo[g]||(S.cargo[g]={q:0,cost:0});c.cost=(c.cost*c.q+w.cost*n)/(c.q+n);c.q+=n;addOrig(c,'N',n);w.q-=n;if(w.q<=0)delete S.base.ware[g];save();render()}
+function bfuel(){if(!atBase())return;const n=Math.min(Math.floor(S.base.fuel),tank()-S.fuel);if(n<=0)return;S.base.fuel-=n;S.fuel+=n;log(`Transferred ${n} reaction mass from the refinery store.`);save();render()}
+function baseDay(){const b=S.base;if(!b)return;
+ if(bl('trade'))S.cr+=tradeInc(bl('trade'));
+ if(bl('refine'))b.fuel=Math.min(100+100*bl('refine'),b.fuel+3*bl('refine')*(bperk()==='refine'?1.5:1));
+ if((wareUsed()>0||b.fuel>20)&&Math.random()<.006*Math.max(0,1-.32*bl('defense'))){for(const k in b.ware){b.ware[k].q=Math.floor(b.ware[k].q*.6);if(b.ware[k].q<=0)delete b.ware[k]}b.fuel=Math.floor(b.fuel*.7);log(`Security alert, ${P(b.site).n}: raiders breached the base. Warehouse stock and fuel reserves lost.`,'bad')}
+ if(S.day>=b.next){const u=upkeep();S.cr-=u;b.next+=30;log(`Base upkeep debited: ${fmt(u)}.`)}}
+function siteDay(){for(const c of S.conv||[])if(!c.done&&S.day>=c.day){c.done=1;convertSite(c.id,true)}}
+
+/* ---------- ship swaps ---------- */
+function swapBlock(k){const c=CLASSES[k];if(S.crew.length>c.berths)return`Only ${c.berths} berths for your crew`;if(used()>c.cargo)return`Hold rated for ${c.cargo} units; offload first`;return''}
+function becomeShip(e){S.cls=e.cls;S.name=e.name;S.mods=e.mods||{};S.hull=Math.min(e.hull??CLASSES[e.cls].hull,CLASSES[e.cls].hull);selSlot=null;fix()}
+function moveMods(k){const by={};for(const s of slotList(S.cls)){const m=S.mods[s.id];if(m)(by[s.k]=by[s.k]||[]).push(m)}const nm={};for(const s of slotList(k)){const q=by[s.k];if(q&&q.length){const m=q[0];if(!MODS[m].multi&&Object.values(nm).includes(m))continue;nm[s.id]=q.shift()}}
+ let refund=0;for(const q of Object.values(by))for(const m of q)refund+=Math.round(MODS[m].c/2);return{nm,refund}}
+function buyShip(k,viaLoan){const c=CLASSES[k];if(busy||swapBlock(k))return;const net=shipPrice(k)-shipVal();if(S.cr<net)return;
+ const {nm,refund}=moveMods(k),old=`${CL().n} ${S.name}`;S.cr-=net;S.cr+=refund;becomeShip({cls:k,name:pick(SHIP_NAMES),mods:nm,hull:c.hull});S.fuel=Math.min(S.fuel,tank());
+ log(`Registry transferred. The ${old} goes to the yard; you take command of the ${S.name}, ${c.n}-class ${c.role.toLowerCase()}.${refund?` Modules that didn’t fit sold for ${fmt(refund)}.`:''}`,'good');save();render()}
+function finShip(k){const c=CLASSES[k],short=shipPrice(k)-shipVal()-Math.max(0,S.cr);if(short<=0)return buyShip(k);
+ const opts=banksHere().filter(b=>canBorrow(b)>=short).map(b=>{const t=Math.max(0,bTier(b));return{l:`${BANKS[b].n} · ${(BANKS[b].rate[t]*100).toFixed(2)}% a month`,f:()=>{newLoan(b,short,`Hull financing, ${c.n} class`);S.cr+=short;log(`${BANKS[b].n} underwrote ${fmt(short)} toward a ${c.n}-class hull.`);buyShip(k)}}});
+ modal(`Finance a ${c.n}`,opts.length?`Shortfall after trade-in: ${fmt(short)}. Choose a lender.`:`No lender here will underwrite ${fmt(short)}. Raise your standing with a faction or try another station.`,[...opts,{l:'Cancel',f:()=>{}}])}
+function flyClaim(i){const cl=S.claims[i];if(!cl||busy||swapBlock(cl.cls)||!isYard(S.at))return;const {nm,refund}=moveMods(cl.cls),val=shipVal(),old=`${CL().n} ${S.name}`;
+ S.cr+=val+refund;S.claims.splice(i,1);becomeShip({cls:cl.cls,name:cl.name,mods:nm});log(`The ${old} sold for ${fmt(val)}. You take command of the ${cl.name}.`,'good');save();render()}
+function hangarClaim(i){const cl=S.claims[i];if(!cl||!atBase()||S.base.hangar.length>=bl('hangar'))return;S.claims.splice(i,1);S.base.hangar.push({cls:cl.cls,name:cl.name,mods:{},hull:CLASSES[cl.cls].hull});log(`The ${cl.name} is berthed in your hangar.`);save();render()}
+function hangarSwap(i){const e=S.base.hangar[i];if(!e||!atBase()||busy||swapBlock(e.cls))return;S.base.hangar[i]={cls:S.cls,name:S.name,mods:S.mods,hull:S.hull};becomeShip(e);S.fuel=Math.min(S.fuel,tank());log(`Crew transferred. You take command of the ${S.name}.`);save();render()}
+function hangarSell(i){const e=S.base.hangar[i];if(!e||!atBase())return;const v=shipVal(e.cls);S.cr+=v;S.base.hangar.splice(i,1);log(`Sold the ${e.name} for ${fmt(v)}.`);save();render()}
+
+/* ---------- extra events ---------- */
+const derelict=()=>{const pool=['wraith','wraith','wraith','oracle','oracle','oracle','monarch','monarch','monarch'];if(!S.levFound)pool.push('leviathan');const k=pick(pool),C=CLASSES[k];
+ const desc={wraith:'a matte-black hull with no running lights and its navy markings scraped off',oracle:'a science vessel bristling with dead sensor arrays',monarch:'a gleaming yacht drifting with its cabin lights still on',leviathan:'a ship that matches no design in any registry. Its hull is warm to the touch'}[k];
+ return{t:'Derelict ship',x:`Sensors find ${desc}. ${C.n}-class ${C.role.toLowerCase()}. No transponder. No response to hails.\n\nMatching vectors costs reaction mass, and whatever happened to her crew might still be aboard.`,o:[
+  {l:'Board her (−6 mass)',tag:isBg('navy','mars')?{t:'Military history · trap risk halved',k:'pos'}:isBg('smug')?{t:'Smuggler’s eye · trap risk halved',k:'pos'}:null,f:()=>{if(S.fuel<6)return'Not enough reaction mass to match vectors.';S.fuel-=6;const r=Math.random()-.12*bl('lab')*(bperk()==='lab'?2:1);
+   if(r<.6){const name=pick(SALV_NAMES[k]);S.claims.push({cls:k,name});if(k==='leviathan')S.levFound=1;log(`Salvage claim filed: the ${name}, ${C.n} class.`,'good');return`Hull’s intact and she’s empty. Salvage claim filed on the ${name}.\n\nTake command at any shipyard${S.base?', or berth her in your hangar':''}. She’s listed under Salvage claims on the Ship tab.`}
+   if(r<(isBg('navy','mars','smug')?.725:.85)){S.cond-=15;mor(-6);return'It’s a trap. A scavenger crew opens fire from inside the airlock.'+hullHit(12,28)+capHurt(.3)}
+   const g=pick(GOODS),n=Math.min(ri(3,8),cap()-used());if(n>0){const c=S.cargo[g.id]||(S.cargo[g.id]={q:0,cost:0});c.cost=c.cost*c.q/(c.q+n);c.q+=n;addOrig(c,'N',n)}
+   return`Someone beat you to her. She’s stripped to the frames. You recover ${n>0?n+' units of '+g.n:'nothing you have room for'}.`}},
+  {l:'Log the position and keep your burn',f:()=>'Coordinates logged. Someone else will find her.'}]}};
+const anomaly=()=>pick([
+ {t:'Something aboard',x:'Every screen on the ship flickers at once and shows the same string of numbers. Then they go dark.',o:[{l:'Record the numbers',f:()=>{S.fuel=Math.min(tank(),S.fuel+20);return'Your engineer swears the tanks just gained 20 units. The logs agree. Nobody can explain it.'}},{l:'Reboot everything',f:()=>{mor(-4);return'The reboot takes hours. The crew is rattled.'}}]},
+ {t:'The hum',x:'A low hum fills the decks. That night the whole crew has the same dream.',o:[{l:'Talk it through',f:()=>{mor(6);return'Talking helps. Strangely, everyone wakes rested.'}},{l:'Order silence about it',f:()=>{mor(-8);S.cond+=10;return'They keep quiet, but the mood sours.'}}]},
+ {t:'A course correction',x:'The ship adjusts its own heading by a fraction of a degree. The log shows no input.',o:[{l:'Let it',f:()=>{S.fuel=Math.min(tank(),S.fuel+10);return'The new heading is more efficient than anything your pilot could plot. You save 10 units of reaction mass.'}},{l:'Override it',f:()=>'The ship accepts the override without complaint. This time.'}]}]);
+
+/* ---------- politics ---------- */
+const PAIRS=['TM','MO','TO'],PN={TM:['T','M'],MO:['M','O'],TO:['T','O']};
+const STG={calm:{n:'Calm',c:'#5fd1a0'},strained:{n:'Strained',c:'#f0c45a'},embargo:{n:'Embargo',c:'#ff9a4d'},war:{n:'Open conflict',c:'#ff5d73'},cease:{n:'Ceasefire',c:'#6fd3f0'}};
+const TIERS=[{n:'Hostile',c:'#ff5d73',d:'Docking refused. Their warships will fire on you inside a war zone.'},{n:'Unfriendly',c:'#ff9a4d',d:'Extra scrutiny and 5% worse prices at their stations.'},{n:'Neutral',c:'#a3adba',d:'Standard treatment.'},{n:'Trusted',c:'#6fd3f0',d:'Better prices and priority contracts at their stations.'},{n:'Allied',c:'#5fd1a0',d:'Best prices, charter contracts and 10% off hulls at their yards.'}];
+const FAC=['T','M','O'];
+const pairOf=(a,b)=>PAIRS.find(k=>a!==b&&PN[k].includes(a)&&PN[k].includes(b));
+function stage(k){const p=S.pol.p[k];if(p.cease>S.day)return'cease';return p.t>=85?'war':p.t>=60?'embargo':p.t>=30?'strained':'calm'}
+const rel=(a,b)=>{const k=FAC.includes(a)&&FAC.includes(b)?pairOf(a,b):null;return k?stage(k):'calm'};
+const banned=(a,b)=>['embargo','war'].includes(rel(a,b));
+const atWar=f=>PAIRS.some(k=>PN[k].includes(f)&&stage(k)==='war');
+const facState=f=>{if(!FAC.includes(f))return null;let st=null;for(const k of PAIRS)if(PN[k].includes(f)){const s=stage(k);if(s==='war')return'war';if(s==='embargo')st='embargo'}return st};
+const tierOf=f=>{if(!FAC.includes(f))return 2;const r=S.rep[f];return r<=-15?0:r<=-5?1:r<5?2:r<15?3:4};
+const refused=f=>FAC.includes(f)&&tierOf(f)===0;
+function initPol(){S.pol={p:{TM:{t:rnd(10,28),cease:0},MO:{t:rnd(14,32),cease:0},TO:{t:rnd(6,24),cease:0}},crisis:null,war:null,next:ri(85,115)};
+ if(Math.random()<.2){const k=pick(PAIRS);S.pol.p[k].t=92;S.pol.war={k,end:ri(20,40)};S.pol.next=ri(110,140)}}
+function addT(k,v){if(!k)return;const p=S.pol.p[k];if(p.cease>S.day&&v>0)v*=.4;p.t=cl(p.t+v,0,100)}
+const an=x=>(/^[AEIOU]/.test(x)?'an ':'a ')+x;
+function incident(k){const[a,b]=Math.random()<.5?PN[k]:[PN[k][1],PN[k][0]],A=FN[a],B=FN[b];return pick([`Border incident: ${an(A)} patrol fired across the bow of ${an(B)} survey ship.`,`${A} customs seized ${an(B)}-flagged freighter on a paperwork technicality.`,`${B} accuses ${A} of jamming its comm relays.`,`Trade talks between ${A} and ${B} collapsed after six hours.`,`Protesters blockade the ${B} consulate on ${an(A)} station.`,`${an(B).replace(/^a/,'A')} diplomat was expelled from ${A} space for espionage.`])}
+function stageNews(k,b,a){const A=FN[PN[k][0]],B=FN[PN[k][1]];
+ if(a==='war')return log(`Open conflict between ${A} and ${B}. Their space is a war zone; warships are stopping traffic and firing on enemies of the state.`,'pol');
+ if(a==='embargo'&&b!=='war')return log(`Embargo declared: ${A} and ${B} ban each other’s cargo. Goods bought at one side’s stations are contraband at the other’s.`,'pol');
+ if(a==='strained'&&(b==='calm'))return log(`Diplomatic bulletin: ${A} and ${B} recall their trade envoys. Inspections tightening on the routes between them.`,'pol');
+ if(a==='calm'&&b!=='cease')return log(`Tensions ease between ${A} and ${B}.`,'pol');
+ if(b==='cease'&&a!=='cease')return log(`The ceasefire between ${A} and ${B} has expired.`,'pol')}
+function startWar(k){const P_=S.pol;P_.war={k,end:S.day+ri(25,45)};P_.crisis=null;P_.p[k].t=Math.max(P_.p[k].t,88)}
+function polDay(){const P_=S.pol;const before={};for(const k of PAIRS)before[k]=stage(k);
+ for(const k of PAIRS){const p=P_.p[k],hot=(P_.war&&P_.war.k===k)||(P_.crisis&&P_.crisis.k===k);
+  if(p.cease>S.day)p.t=Math.max(10,p.t-1.4);else if(!hot)p.t=cl(p.t+(22-p.t)*.012+rnd(-.7,.7),0,100);
+  if(!hot&&Math.random()<.022){addT(k,ri(4,10));log(incident(k),'pol')}}
+ if(!P_.crisis&&!P_.war&&S.day>=P_.next){const k=pick(PAIRS);P_.crisis={k};log(`Intelligence brief: relations between ${FN[PN[k][0]]} and ${FN[PN[k][1]]} are deteriorating fast.`,'pol')}
+ if(P_.crisis&&Math.random()<.5){const k=P_.crisis.k;addT(k,ri(4,9));if(Math.random()<.35)log(incident(k),'pol')}
+ for(const k of PAIRS)if(!P_.war&&P_.p[k].t>=85&&!(P_.p[k].cease>S.day))startWar(k);
+ if(P_.war){const k=P_.war.k;P_.p[k].t=Math.max(P_.p[k].t,88);if(S.day>=P_.war.end){P_.p[k].t=55;P_.p[k].cease=S.day+ri(20,30);log(`Ceasefire: ${FN[PN[k][0]]} and ${FN[PN[k][1]]} have signed a truce. Reconstruction contracts are going out across both sides.`,'pol');P_.war=null;P_.next=S.day+ri(85,115)}}
+ for(const k of PAIRS){const a=stage(k);if(a!==before[k]&&!(a==='cease'))stageNews(k,before[k],a)}}
+function polMul(pid,gid){if(!S.pol)return 1;const st=facState(P(pid).f);const war={food:1.45,med:1.6,mach:1.4,metals:1.25,he3:1.3},emb={food:1.12,med:1.15,mach:1.15,metals:1.12,he3:1.15};return(st==='war'?war:st==='embargo'?emb:{})[gid]||1}
+const tierBuy=f=>[1.1,1.05,1,.97,.95][tierOf(f)],tierSell=f=>[.9,.95,1,1.03,1.05][tierOf(f)];
+/* cargo origin */
+function normO(c){c.o=c.o||{};const tot=Object.values(c.o).reduce((a,b)=>a+b,0);if(tot>c.q){for(const k in c.o){c.o[k]=Math.floor(c.o[k]*c.q/tot);if(!c.o[k])delete c.o[k]}}return c.o}
+function addOrig(c,f,n){c.o=c.o||{};c.o[f]=(c.o[f]||0)+n}
+function takeOrig(c,n,pref){normO(c);const ks=[pref,...Object.keys(c.o).filter(k=>k!==pref)];for(const k of ks){if(!c.o[k])continue;const d=Math.min(n,c.o[k]);c.o[k]-=d;n-=d;if(!c.o[k])delete c.o[k];if(n<=0)break}}
+function contraband(f){const out=[];if(!FAC.includes(f))return out;for(const g in S.cargo){const c=S.cargo[g],o=normO(c);for(const x in o)if(banned(f,x)&&o[x]>0)out.push({g,x,n:Math.min(o[x],c.q)})}return out}
+function seizeContra(list){let n=0;for(const e of list){const c=S.cargo[e.g];if(!c)continue;const d=Math.min(e.n,c.q);c.q-=d;n+=d;if(e.hid)c.h=Math.max(0,(c.h||0)-d);if(c.o){c.o[e.x]=Math.max(0,(c.o[e.x]||0)-d);if(!c.o[e.x])delete c.o[e.x]}if(c.q<=0)delete S.cargo[e.g]}return n}
+/* contract kinds */
+const KIND_TAG={priority:['Priority','#6fd3f0'],charter:['Charter','#5fd1a0'],war:['War supply','#ff5d73'],blockade:['Blockade run','#ff9a4d'],covert:['Covert','#b49bff'],recon:['Reconstruction','#6fd3f0']};
+function polContracts(pid,list){const here=P(pid),f=here.f,ports=PORTS.filter(p=>!p.site&&p.id!==pid),mk=(o)=>{const au=dist(pid,o.to),t1=2*Math.sqrt(au*AU/G)/DAY,g=o.g||pick(GOODS).id,q=o.q||ri(4,12);list.push(Object.assign({id:Math.random().toString(36).slice(2,9),from:pid,g,q,due:S.day+Math.ceil(t1*1.7)+2,reward:Math.round((900+au*1100+q*45)*o.mul/50)*50},o))};
+ if(FAC.includes(f)){
+  const own=ports.filter(p=>!banned(f,p.f));
+  if(tierOf(f)>=3&&own.length)for(let i=0;i<(tierOf(f)===4?2:1);i++)mk({to:pick(own).id,kind:'priority',iss:f,mul:1.4});
+  if(tierOf(f)===4&&own.length)mk({to:pick(own).id,kind:'charter',iss:f,mul:2,q:ri(8,14)});
+  for(const x of FAC)if(x!==f&&banned(f,x)){const tgt=ports.filter(p=>p.f===x);if(tgt.length&&Math.random()<.7)mk({to:pick(tgt).id,kind:'blockade',iss:null,sealed:true,mul:2.5})}
+  if(S.rep[f]>=0)for(const x of FAC){const k=pairOf(f,x);if(!k||x===f)continue;const tgt=ports.filter(p=>p.f===x);if(tgt.length&&S.pol.p[k].t>=30&&!(S.pol.p[k].cease>S.day)&&stage(k)!=='war'&&Math.random()<(isBg('smug')?.6:.35))mk({to:pick(tgt).id,kind:'covert',iss:f,sealed:true,mul:2.6,q:ri(3,6)})}}
+ if(S.pol.war){const[a,b]=PN[S.pol.war.k];for(const side of[a,b]){const tgt=ports.filter(p=>p.f===side&&!banned(f,side));if(tgt.length&&f!==(side===a?b:a))mk({to:pick(tgt).id,kind:'war',iss:side,g:pick(['food','med','mach']),mul:1.8})}}
+ for(const k of PAIRS)if(S.pol.p[k].cease>S.day){const tgt=ports.filter(p=>PN[k].includes(p.f));if(tgt.length&&Math.random()<.6)mk({to:pick(tgt).id,kind:'recon',iss:pick(PN[k]),g:pick(['mach','metals','med']),mul:1.5})}}
+function conEffects(c){const f=P(c.to).f;
+ if(c.kind==='priority'||c.kind==='charter'||c.kind==='recon')S.rep[c.iss]+=3;
+ if(c.kind==='war'){S.rep[c.iss]+=3;const k=S.pol.war&&S.pol.war.k;if(k&&PN[k].includes(c.iss)){const r=PN[k].find(x=>x!==c.iss);S.rep[r]-=2}}
+ if(c.kind==='blockade'){addT(pairOf(P(c.from).f,f),3)}
+ if(c.kind==='covert'){const k=pairOf(c.iss,f);addT(k,12);S.rep[c.iss]+=3;log(`Covert delivery complete. ${FN[c.iss]} is pleased. Relations between ${FN[c.iss]} and ${FN[f]} just got worse.`,'pol')}}
+/* war-zone encounters */
+function zoneFacs(){const tr=S.trip;if(!S.pol.war)return[];const w=PN[S.pol.war.k];return[P(tr.from).f,P(tr.dest).f].filter(f=>w.includes(f)).filter((f,i,a)=>a.indexOf(f)===i)}
+/* ---------- sealed cargo ---------- */
+const SEALED={legit:40,weapons:20,stolen:15,intel:12,people:13};
+function rollSeal(c){const w=Object.assign({},SEALED);if(c.kind==='covert'){w.weapons+=25;w.intel+=20;w.legit=10}if(c.kind==='blockade'){w.weapons+=15}
+ let r=Math.random()*Object.values(w).reduce((a,b)=>a+b,0),type='legit';for(const k in w){r-=w[k];if(r<=0){type=k;break}}
+ const iss=c.iss||(FAC.includes(P(c.from).f)?P(c.from).f:null);const own=pick(FAC.filter(f=>f!==iss));return{type,own,iss}}
+function openerSkill(){return Math.max(best('qm'),best('eng'))}
+function sealText(c){const s=c.sec,O=FN[s.own];return{
+ legit:`Inside: ${cname(c)}, exactly as declared. Somebody just values their privacy.`,
+ weapons:`Inside: ${O} military-pattern rifles and PDC rounds, serial numbers ground off. Not ${GD(c.g).n}.`,
+ stolen:`Inside: ${GD(c.g).n}, but every crate carries ${O} property seals. This shipment was stolen.`,
+ intel:`Under a layer of ${GD(c.g).n}: a hardened data core with ${O} intelligence markings.`,
+ people:`Inside: four people in a crate rigged with air scrubbers. Refugees from ${O} space. They beg you not to turn them in.`}[s.type]}
+const SEAL_T={legit:'As declared',weapons:'Military hardware',stolen:'Stolen goods',intel:'Intelligence core',people:'Stowaways'};
+function rival(f,not){const opts=FAC.filter(x=>x!==f&&x!==not);return opts.sort((a,b)=>S.pol.p[pairOf(f,b)].t-S.pol.p[pairOf(f,a)].t)[0]||FAC.find(x=>x!==f)}
+function voidCon(c){S.con=S.con.filter(x=>x!==c)}
+function sealChoices(c,done){const s=c.sec,O=s.own,iss=s.iss,fin=t=>{fix();save();render();modal('Sealed cargo',t,[{l:'Continue',f:done}])};
+ const opts=[];
+ if(s.type==='legit')opts.push({l:'Reseal it',f:()=>fin(s.tamper?'You reseal the crate as best you can. The tamper strip won’t fool anyone who checks.':'Resealed. Nobody will ever know.')});
+ else if(s.type==='people'){
+  opts.push({l:'Deliver them as contracted',f:()=>{s.choice='deliver';mor(-6);mor(-4,x=>x.trait==='cautious');fin('You close the crate. Nobody on the crew looks at it for the rest of the trip.')}});
+  opts.push({l:'Put them ashore at the next port',f:()=>{voidCon(c);mor(6);if(iss)S.rep[iss]-=4;log(`You let the stowaways go. The contract is void${iss?`, and ${FN[iss]} is not pleased`:''}.`,'bad');fin('They thank you in three languages. The contract is void, but the crew is quietly proud of you.')}});
+  opts.push({l:`Turn them in to ${FN[O]}`,f:()=>{const b=Math.round(c.reward*.5);S.cr+=b;voidCon(c);mor(-10);S.rep[O]+=4;if(iss)S.rep[iss]-=6;log(`Stowaways handed to ${FN[O]} authorities. Bounty: ${fmt(b)}.`);fin(`${FN[O]} sends the ${WS(O)} to collect it and pays a ${fmt(b)} bounty. The crew won’t meet your eyes for a while.`)}})}
+ else{
+  opts.push({l:'Jettison it',f:()=>{voidCon(c);if(iss)S.rep[iss]-=4;log(`Jettisoned sealed cargo bound for ${P(c.to).n}. Contract void.`,'bad');fin('You blow the crate out of the airlock and watch it tumble away. The contract is void.')}});
+  opts.push({l:'Keep it and deliver as contracted',f:()=>{s.choice='deliver';fin(s.tamper?'You reseal it and carry on. The broken tamper strip means the client will know you looked.':'You reseal it and carry on. Nobody will know you looked.')}});
+  opts.push({l:`Turn it in to ${FN[O]}`,f:()=>{const b=Math.round(c.reward*.6);S.cr+=b;voidCon(c);S.rep[O]+=5;if(iss)S.rep[iss]-=6;log(`Sealed cargo turned in to ${FN[O]}. Reward: ${fmt(b)}.`,'good');fin(`${FN[O]} pays ${fmt(b)} and thanks you for your cooperation.${iss?` ${FN[iss]} will hear about this.`:''}`)}});
+  const R=rival(O,iss),dest=PORTS.filter(p=>p.f===R&&!p.site);
+  if(R&&dest.length)opts.push({l:`Sell it to ${FN[R]} instead (alter course)`,f:()=>{const d=pick(dest),pl=plan(d,1);c.to=d.id;c.reward=Math.round(c.reward*1.4/50)*50;c.due=S.day+Math.ceil(pl.days*1.6)+3;c.reroute=R;s.choice='sell';log(`Arranged to sell sealed cargo to ${FN[R]} at ${d.n} instead.`,'pol');fin(`${FN[R]} will pay ${fmt(c.reward)} on delivery at ${d.n} by day ${c.due}. ${FN[O]}${iss&&iss!==O?' and '+FN[iss]:''} will not be pleased.`)}})}
+ return opts}
+function openCrate(c,done){if(!c.sec){c.sec=rollSeal(c);const sk=openerSkill();c.sec.tamper=Math.random()>(.3+.14*sk);}
+ const s=c.sec,who=S.crew.filter(x=>x.role==='qm'||x.role==='eng').sort((a,b)=>b.s-a.s)[0];
+ const how=s.tamper?`${who?first(who)+' works the seal, but the':'The'} tamper strip registers the breach. The client will know.`:`${who?first(who):'You'} lift${who?'s':''} the seal without leaving a mark.`;
+ modal(`Sealed cargo: ${SEAL_T[s.type]}`,`${how}\n\n${sealText(c)}`,sealChoices(c,done))}
+function inspect(id){const c=S.con.find(x=>x.id===id);if(!c||!c.sealed||busy)return;openCrate(c,()=>{save();render()})}
+const crateEvent=()=>{const c=S.con.find(x=>x.sealed&&!x.sec);return{t:'Sealed cargo',x:`Your crew reports that one of the sealed crates bound for ${P(c.to).n} is ${pick(['knocking','venting gas through its seals','running warm','putting out a faint radio signal'])}.`,o:[{l:'Open it',f:()=>({chain:c})},{l:'Leave it sealed',f:()=>'You leave it. Whatever it is, it’s someone else’s problem until delivery.'}]}};
+function sealDelivery(c){const s=c.sec;if(!s)return 1;if(c.reroute){const R=c.reroute;S.rep[R]+=4;S.rep[s.own]-=6;if(s.iss&&s.iss!==R)S.rep[s.iss]-=6;addT(pairOf(R,s.own),5);log(`${FN[R]} took delivery of the ${SEAL_T[s.type].toLowerCase()}. ${FN[s.own]} will remember.`,'pol');return 1}
+ if(s.tamper){if(s.iss)S.rep[s.iss]-=3;log('The client checked the tamper seals and docked your pay by half.','bad');return .5}return 1}
+
+/* ---------- captain ---------- */
+const BG={
+ navy:{n:'Concord Navy veteran',f:'T',adj:'Concord',d:'Twenty years in Terran Concord grey. +1 Command. Concord patrols and warships know your name. Mars remembers it too.',sk:{cmd:1},rep:{T:5,M:-3}},
+ mars:{n:'Martian Directorate officer',f:'M',adj:'Martian',d:'Former Directorate officer. +1 Command and better terms at Martian banks. Luna keeps a file on you.',sk:{cmd:1},rep:{M:5,T:-3}},
+ belt:{n:'Belt-born',f:'O',adj:'Belter',d:'Born on a rock, raised on a ship. 10% less reaction mass on Belt and outer routes, and Outer Reach crews trust you.',sk:{},rep:{O:5}},
+ corp:{n:'Corporate trader',adj:'corporate',d:'Ten years running freight for a shipping concern. +1 Negotiation, and every faction will at least take your call.',sk:{neg:1},rep:{T:2,M:2,O:2}},
+ smug:{n:'Smuggler',adj:'smuggling',d:'You know every blind spot on a customs scanner. Sealed cargo is harder to find and covert work finds you. The inner powers have your face on file.',sk:{},rep:{T:-2,M:-2,O:3}},
+ doc:{n:'Ship’s doctor',adj:'medical',d:'You patched up crews before you commanded one. +1 Leadership, cheaper injuries and faster recovery.',sk:{lead:1},rep:{}},
+ ind:{n:'Independent spacer',adj:'independent',d:'No history worth mentioning. No friends, no enemies.',sk:{},rep:{}}};
+const CSK={lead:{n:'Leadership',d:'Crew morale falls more slowly and fewer people quit. At 5, morale never drops below 20.'},neg:{n:'Negotiation',d:'+3% contract pay and 1% better prices per level. Cheaper hires and loans.'},cmd:{n:'Command',d:'Better odds escaping trouble and slipping past customs.'}};
+const bgOfF={T:'navy',M:'mars',O:'belt'};
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function makeCap(bg){const b=BG[bg],sk={lead:1,neg:1,cmd:1};for(const k in b.sk)sk[k]+=b.sk[k];return{n:pick(FIRST)+' '+pick(LAST),bg,lvl:1,xp:0,pts:0,sk,injured:0,look:{sk:ri(0,4),hr:ri(0,6),hs:ri(0,2)}}}
+const capSk=k=>!S.cap?1:S.cap.injured>S.day?1:S.cap.sk[k];
+const isBg=(...k)=>!!S.cap&&k.includes(S.cap.bg);
+const enemyBg=F=>{const f=S.cap&&BG[S.cap.bg].f;return!!(f&&FAC.includes(F)&&f!==F&&(rel(f,F)!=='calm'||(f==='T'&&F==='M')||(f==='M'&&F==='T')))};
+function addXP(n){const c=S.cap;if(!c)return;c.xp+=n;while(c.xp>=c.lvl*100){c.xp-=c.lvl*100;c.lvl++;sfx('level');if(Object.values(c.sk).some(v=>v<5))c.pts++;log(`Captain ${c.n} reaches command level ${c.lvl}. A skill point is available in the Crew tab.`,'good')}}
+function capHurt(p){const c=S.cap;if(!c||Math.random()>=p*(1-.08*best('med'))*(isBg('doc')?.6:1))return'';
+ if(c.injured>S.day&&Math.random()<.3){S.over=true;setTimeout(()=>gameOver(`Captain ${c.n} died of injuries aboard the ${S.name}. The crew brings her home without you.`),0);return` Captain ${c.n} is hit again. It’s bad.`}
+ c.injured=S.day+ri(5,12);log(`Captain ${c.n} injured. Out of action until day ${c.injured}; command skills count as 1 until then.`,'bad');return` Captain ${c.n} is hurt and will be out of action until day ${c.injured}.`}
+function bgOpt(req,label,eff,fn){const ok=isBg(...req);return{l:label,tag:{t:eff,k:'pos'},dis:!ok,why:ok?'':`Requires ${req.map(k=>BG[k].n).join(' or ')}`,f:fn}}
+const bgLine=(m,d)=>m[S.cap&&S.cap.bg]||d;
+const capCust=F=>(isBg('smug')?.6:1)*(1-.06*(capSk('cmd')-1))*(enemyBg(F)?1.5:1);
+
+/* ---------- events (captain-aware) ---------- */
+const pirates=()=>{const cmd=capSk('cmd');return{t:'Contact: no transponder',x:`A ship running dark has matched your burn. Tightbeam hail: cut thrust and prepare to be boarded.${isBg('smug')?' The voice on the channel sounds familiar.':''}`,o:[
+ {l:'Full burn, run for it (−10 mass)',tag:cmd>1?{t:`Command ${cmd} · +${(cmd-1)*4}% escape`,k:'pos'}:null,f:()=>{S.fuel-=10;S.cond-=10;mor(-6,c=>c.trait==='cautious');if(Math.random()<Math.min(.95,.5+.04*best('pilot')+.05*best('gun')+(has('pdc')?.25:0)+.04*(cmd-1)))return bgLine({navy:'Old habits. You call the burn before your pilot can, and the contact falls off the scope.',belt:'You know these lanes like your own hands. They lose you in the rocks.'},'You push the drive past rated and they fall off the scope. Bruises all round. Cargo intact.');return'They match you anyway. '+loseCargo(.4)+hullHit(8,18)}},
+ {l:'Transfer the money',f:()=>{mor(-6,c=>c.trait==='cautious');const x=Math.max(0,Math.min(S.cr,2500+Math.round(S.cr*.1)));S.cr-=x;return bgLine({navy:`You transfer ${fmt(x)} through gritted teeth. Twenty years ago you’d have hunted them down.`,mars:`${fmt(x)} transferred. You file their drive signature for a Directorate friend.`,corp:`${fmt(x)} transferred. You’ve paid worse tolls to worse people. The contact peels away.`,smug:`${fmt(x)} transferred. Professional courtesy, of a sort. The contact goes dark.`},`${fmt(x)} transferred. The contact goes dark and peels away.`)}},
+ bgOpt(['navy','mars'],'Pull rank on an open channel','Military history · 70% they break off',()=>{if(Math.random()<.7)return bgLine({navy:'“This is a Concord Navy officer, retired. You want this kind of attention?” A long pause. The contact peels away.',mars:'You recite your old Directorate service number in a voice you haven’t used in years. They decide you are not worth it.'},'');return'They laugh at you. '+loseCargo(.3)}),
+ bgOpt(['smug'],'Call in an old favour','Smuggler history · 80% they let you pass',()=>{if(Math.random()<.8)return'You name a name. The voice goes quiet, then: “Didn’t see you.” The contact goes dark.';return'Your old friend has new friends. '+loseCargo(.4)}),
+ ...(has('pdc')?[{l:'Open fire',f:()=>{S.cr+=1500;return'Your PDCs light them up and they break off. A 1,500 cr bounty clears through.'+(best('gun')?hullHit(2,12):hullHit(4,20))}}]:[])]}};
+const distress=()=>({t:'Distress beacon',x:'Automated distress call from a mining skiff. Life support failing, three aboard. Diverting will cost reaction mass.',o:[
+ {l:'Divert (−8 mass)',tag:isBg('belt')?{t:'Belt-born · they’re your people, +2 Outer Reach standing',k:'pos'}:null,f:()=>{if(S.fuel<8){mor(-5);return'Not enough mass to divert. Nobody on the bridge says anything.'}S.fuel-=8;mor(10);if(isBg('belt'))S.rep.O+=2;if(Math.random()<.5){S.cr+=3000;return'You get all three out. Their co-op wires 3,000 cr with a thank-you.'}S.rep.O+=3;return'You get two of them out in time. Word gets around the Belt. Outer Reach standing up.'}},
+ bgOpt(['doc'],'Talk them through first aid and a patch job over comms','Ship’s doctor · saves all three, no diversion',()=>{mor(8);S.rep.O+=3;S.cr+=1500;return'Forty minutes on the comm, talking a terrified kid through a seal patch and a tourniquet. All three live. Their co-op sends 1,500 cr.'}),
+ {l:'Hold course',f:()=>{mor(-8);return bgLine({doc:'You log the call and hold course. You know exactly what hypoxia looks like. You don’t sleep.',belt:'You log the call and hold course. On the rock where you grew up, that would get you spaced.'},'You log the call and hold course. The ship is very quiet for a while.')}}]});
+const patrol=()=>{const f=P(S.trip.dest).f==='O'?'T':P(S.trip.dest).f,en=enemyBg(f),sm=isBg('smug');return{t:FN[f]+' patrol',x:`The ${WS(f)}, a ${f==='T'?'Concord':'Directorate'} patrol corvette, has painted you with targeting radar. Hold for inspection.${en?' They pull your service record before they even dock.':''}`,o:[
+ {l:'Hold for inspection',tag:en?{t:`${BG[S.cap.bg].n} · fines doubled`,k:'neg'}:sm?{t:'Smuggler record · searched harder',k:'neg'}:null,f:()=>{const fs=S.con.filter(c=>c.sealed&&Math.random()<(c.hid?(sm||en?.45:.3):1));if(!fs.length)return en?'They hold you for six hours over your service record, then let you go with nothing to show for it.':'The boarding team finds nothing irregular and waves you on.';S.con=S.con.filter(c=>!fs.includes(c));S.cr-=en?8000:4000;S.rep[f]-=5;return`They crack the sealed crates. Cargo impounded, ${en?'8,000':'4,000'} cr fine, and your name goes in a file.`}},
+ bgOpt([bgOfF[f]],'Show your old service credentials',`${BG[bgOfF[f]].adj} history · waved through, +1 standing`,()=>{S.rep[f]+=1;return bgLine({navy:'The lieutenant salutes before she realizes she’s doing it. You’re waved through without a search.',mars:'The officer reads your Directorate ID twice, then snaps to attention. No search.'},'')}),
+ {l:'Burn hard and ignore them (−8 mass)',f:()=>{S.fuel-=8;S.rep[f]-=6;return`You outrun the corvette. ${FN[f]} logs your transponder.`}}]}};
+const checkpoint=()=>{const F=P(S.trip.dest).f,en=enemyBg(F),own=bgOfF[F],neg=capSk('neg');return{t:`${FN[F]} blockade checkpoint`,x:`${FN[F]} has a picket line across the approach to ${P(S.trip.dest).n}, and the ${WS(F)} is running it. Every ship gets boarded. Every manifest gets read.${en?` Your ${BG[S.cap.bg].adj} service record is going to come up.`:''}`,o:[
+ {l:'Submit to the checkpoint',tag:en?{t:`${BG[S.cap.bg].n} · searched harder, standing −3`,k:'neg'}:null,f:()=>{const hot=contraFind(F,en?1:.8,en?.5:.25),fs=S.con.filter(c=>c.sealed&&Math.random()<(c.hid?.25:.6)*capCust(F));const n=seizeContra(hot);S.con=S.con.filter(c=>!fs.includes(c));if(en)S.rep[F]-=3;if(!n&&!fs.length)return en?'They search you down to the deck plates out of spite, find nothing and let you through.':'Cleared. The inspector stamps your manifest without looking up.';S.cr-=2500;S.rep[F]-=2;return`They seize ${[n?n+' units of embargoed cargo':'',fs.length?fs.length+' sealed shipment'+(fs.length>1?'s':''):''].filter(Boolean).join(' and ')} and fine you 2,500 cr.`}},
+ {l:'Bribe the checkpoint officer (−2,000 cr)',dis:S.cr<2000,why:S.cr<2000?'Not enough credits':'',tag:neg>1?{t:`Negotiation ${neg} · +${(neg-1)*8}% success`,k:'pos'}:null,f:()=>{S.cr-=2000;if(Math.random()<.55+.08*(neg-1))return bgLine({corp:'You phrase it as a “processing fee.” The officer appreciates the courtesy and waves you through.',smug:'You’ve done this a hundred times. The officer pockets it and waves you through.'},'The officer pockets it and waves you through.');S.rep[F]-=4;return'The officer takes the money and searches you anyway. Your standing takes a hit.'}},
+ bgOpt([own],`Use your ${BG[own].adj} contacts`,`${BG[own].adj} history · 90% pass unsearched`,()=>{if(Math.random()<.9)return bgLine({navy:'An old shipmate is running the line. You go through on a nod.',mars:'The checkpoint commander served under you at Deimos. You go through on a nod.',belt:'The picket boats are crewed by Belters. One of them knew your mother. You go through.'},'');return'Nobody you know is on shift. You get the full search.'+(seizeContra(contraFind(F,.8,.25))?' They find something.':'')})]}};
+const warAttack=()=>{const F=zoneFacs().find(refused),en=enemyBg(F),cmd=capSk('cmd');return{t:`${FN[F]} warship`,x:`The ${WS(F)}, ${an(FN[F])} frigate, has a firing solution on you. No hail. They know your transponder.${en?' They know exactly who you used to serve.':''}`,o:[
+ {l:'Full burn, evasive (−12 mass)',tag:en?{t:`${BG[S.cap.bg].n} · −10% escape`,k:'neg'}:cmd>1?{t:`Command ${cmd} · +${(cmd-1)*4}% escape`,k:'pos'}:null,f:()=>{S.fuel-=12;S.cond-=15;mor(-8,c=>c.trait==='cautious');const p=.35+.05*best('pilot')+.05*best('gun')+(has('pdc')?.15:0)+(flag('stealth')?.2:0)+.04*(cmd-1)-(en?.1:0);if(Math.random()<Math.min(.9,p))return'Your pilot throws the ship through a burn the couches barely survive. The frigate loses lock.';return'Their rounds find you before you clear the engagement envelope.'+hullHit(25,45)+capHurt(.35)}},
+ {l:'Cut thrust and surrender',f:()=>{S.cargo={};S.con=S.con.filter(c=>!c.sealed);const x=Math.min(Math.max(0,S.cr),5000);S.cr-=x;S.rep[F]+=2;return`A boarding team strips the hold and fines you ${fmt(x)}. They let you go. This time.`}},
+ bgOpt([bgOfF[F]],'Broadcast your old fleet recognition codes',`${BG[bgOfF[F]].adj} history · 75% they hold fire`,()=>{if(Math.random()<.75){S.rep[F]+=3;return'The codes are years out of date, but somebody on that bridge recognizes the name. The firing solution drops.'}return'The codes have been revoked. They open fire.'+hullHit(20,35)}),
+ ...(has('pdc')?[{l:'Return fire',f:()=>{S.rep[F]-=3;return'Your PDCs chew through their missiles but not their armour. You break contact, badly hurt.'+hullHit(15,35)+capHurt(.25)}}]:[])]}};
+const warPatrol=()=>{const F=pick(zoneFacs()),en=enemyBg(F);return{t:`${FN[F]} warship`,x:`The ${WS(F)}, ${an(FN[F])} frigate, orders you to heave to. This is a war zone, and they are checking every manifest.`,o:[
+ {l:'Heave to for inspection',tag:en?{t:`${BG[S.cap.bg].n} · fines doubled`,k:'neg'}:null,f:()=>{const hot=contraFind(F,1,.35),fs=S.con.filter(c=>c.sealed&&Math.random()<(c.hid?.35:1));if(!hot.length&&!fs.length)return en?'They detain you for a day on suspicion of espionage, then release you. Nothing found.':'The boarding team checks every crate, finds nothing they care about and waves you on.';const n=seizeContra(hot);S.con=S.con.filter(c=>!fs.includes(c));S.cr-=en?6000:3000;S.rep[F]-=3;return`They impound ${[n?n+' units of enemy-origin cargo':'',fs.length?fs.length+' sealed shipment'+(fs.length>1?'s':''):''].filter(Boolean).join(' and ')} and fine you ${en?'6,000':'3,000'} cr.`}},
+ bgOpt([bgOfF[F]],'Present your old service ID',`${BG[bgOfF[F]].adj} history · waved through`,()=>{S.rep[F]+=1;return'The boarding officer checks your ID, then your face, then waves you on. “Good hunting, sir.”'}),
+ {l:'Run for it (−10 mass)',f:()=>{S.fuel-=10;S.rep[F]-=5;if(Math.random()<.55+.05*best('pilot')+.04*(capSk('cmd')-1))return`You get clear. ${FN[F]} adds your transponder to a list.`;return'They put a warning burst through your hull. You stop running.'+hullHit(10,22)+capHurt(.2)}}]}};
+function capCard(){const c=S.cap,inj=c.injured>S.day,need=c.lvl*100;
+ return`<div class="crewc capc">${avatar({role:'cap',look:c.look},56)}<div><div class="cn"><b>Captain ${esc(c.n)}</b><span class="tag" style="--tc:#f0c45a">Level ${c.lvl}</span>${inj?`<span class="tag" style="--tc:#ff7b72">Injured until day ${c.injured}</span>`:''}</div>
+ <div class="mut" style="color:#f0d58a">${BG[c.bg].n}</div><div class="mut" style="font-size:12px">${BG[c.bg].d}</div>
+ <div class="mrow"><span class="mut">XP</span><div class="bar sm"><i style="width:${Math.min(100,c.xp/need*100)}%;background:#f0c45a"></i></div><span class="mut">${c.xp} / ${need}</span></div>
+ ${Object.keys(CSK).map(k=>`<div class="row" style="margin-top:6px;align-items:center"><span>${CSK[k].n} ${pips(c.sk[k])}${inj?' <span class="mut">(1 while injured)</span>':''}</span>${c.pts&&c.sk[k]<5?`<button class="sm" data-a="capsk" data-k="${k}">+1</button>`:''}</div><div class="mut" style="font-size:12px">${CSK[k].d}</div>`).join('')}
+ ${c.pts?`<p style="color:#f0c45a;margin:8px 0 0">${c.pts} skill point${c.pts>1?'s':''} to spend.</p>`:''}
+ <div style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap"><input id="capname" value="${esc(c.n)}" maxlength="28" aria-label="Captain name" style="flex:1;min-width:120px;font:inherit;font-size:16px;color:var(--ink);background:#0f1620;border:1px solid var(--line);border-radius:8px;padding:6px 10px"><button class="sm" data-a="capname">Rename</button></div></div></div>`}
+
+/* ---------- crew ---------- */
+const ROLES={pilot:{n:'Pilot',c:'#8fb4ff',d:'Plots clean burns and can thread a pursuit. Less reaction mass, better odds of escape.'},eng:{n:'Engineer',c:'#d9c77e',d:'Keeps the ship together. Cheaper repairs, less damage from debris.'},med:{n:'Medic',c:'#5fd1a0',d:'Keeps the crew together. Less strain on hard burns, faster recovery, fewer and cheaper injuries.'},gun:{n:'Gunner',c:'#ff8a5c',d:'Runs the PDCs. Better odds against pirates, running or fighting.'},qm:{n:'Quartermaster',c:'#c9a0ff',d:'Haggles for a living. 1% better buy and sell prices per skill level.'}};
+const TRAITS={thrill:{n:'Thrill-seeker',d:'Lives for hard burns. Morale goes up under high g, not down.'},cautious:{n:'Cautious',d:'Plans to live long enough to retire. Hates sealed cargo, pirates and hard burns.'},greedy:{n:'Greedy',d:'In it for the money. Bonuses count for more; missed pay hurts more.'},loyal:{n:'Loyal',d:'Stands by the ship. Morale falls half as fast.'},homebody:{n:'Homebody',d:'Has someone waiting. Happy docking at their home station, restless on long trips.'}};
+const FIRST=['Arjun','Mira','Kofi','Lena','Dmitri','Saoirse','Mateo','Yuki','Amara','Rafael','Noor','Elias','Priya','Jonas','Zara','Oleg','Talia','Kwame','Sina','Hector','Freya','Idris','Ana','Rui','Maeve','Tariq','Ilse','Wen','Esi','Niko'];
+const LAST=['Patel','Novak','Mensah','Kowalski','Haddad','Lindqvist','Ortega','Tanaka','Abara','Silva','Rahimi','Brandt','Iyer','Moreau','Achebe','Volkov','Sato','Duarte','Kaur','Fischer','Castillo','Ng','Adeyemi','Varga','Quispe','Halloran','Osei','Lund','Arce','Mbeki'];
+const SKIN=['#f1d3bd','#e0b494','#c68b62','#9a6440','#6b4329'],HAIR=['#1f1a17','#3a2a20','#6b4a2b','#a8763e','#d8b06a','#8a8f96','#b5482f'];
+const wage=c=>40+22*c.s,wages=()=>S.crew.reduce((a,c)=>a+wage(c),0),berths=()=>CL().berths+(has('quarters')?2:0);
+const best=r=>S.crew.filter(c=>c.role===r).reduce((a,c)=>Math.max(a,c.s),0);
+const avgM=()=>S.crew.length?Math.round(S.crew.reduce((a,c)=>a+c.morale,0)/S.crew.length):0;
+const initials=n=>n.split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase(),first=c=>c.n.split(' ')[0];
+const repRate=()=>Math.round((P(S.at).yard?80:120)*(1-.08*Math.max(0,best('eng')-1)));
+function mor(n,who){for(const c of S.crew){if(who&&!who(c))continue;let d=n;if(d<0&&c.trait==='loyal')d/=2;if(d<0)d*=1-.08*(capSk('lead')-1);c.morale=cl(Math.round(c.morale+d),Math.max(flag('floor')?CL().floor:0,capSk('lead')>=5?20:0),100)}}
+function makeCrew(role,s,home,o={}){return{id:Math.random().toString(36).slice(2,9),n:o.n||pick(FIRST)+' '+pick(LAST),role,s,trait:o.trait||pick(Object.keys(TRAITS)),morale:o.morale??70,home,quest:null,look:{sk:o.sk??ri(0,4),hr:o.hr??ri(0,6),hs:o.hs??ri(0,2)}}}
+function startCrew(m){return[makeCrew('pilot',3,'luna',{n:'Ines Okafor',trait:'loyal',morale:m,sk:3,hr:0,hs:2}),makeCrew('eng',2,'mars',{n:'Tomas Reyes',trait:'greedy',morale:m,sk:1,hr:1,hs:0}),makeCrew('med',2,'ceres',{n:'Bao Nguyen',trait:'cautious',morale:m,sk:0,hr:0,hs:1})]}
+function genHire(pid){const list=[],p=P(pid),home=!!(S.base&&S.base.site===pid);if(!p.site||(home&&bl('quarters'))){for(let i=0;i<3;i++){const c=makeCrew(pick(Object.keys(ROLES)),Math.min(5,pick([1,1,2,2,2,3,3,4,5])+(home&&bl('quarters')>=2?1:0)),pid);c.fee=wage(c)*6;list.push(c)}}S.hire[pid]={d:S.day,list}}
+function avatar(c,sz){const L=c.look,col=c.role==='cap'?'#f0c45a':ROLES[c.role].c,sk=SKIN[L.sk],hr=HAIR[L.hr];
+ const hair=[`<path d="M18 24a14 14 0 0 1 28 0c-3-6-9-8-14-8s-11 2-14 8z" fill="${hr}"/>`,`<path d="M17 26a15 15 0 0 1 30 0v13c-2-2-3-7-3-11-4-5-9-6-12-6s-8 1-12 6c0 4-1 9-3 11z" fill="${hr}"/>`,`<path d="M19.5 22a12.5 12.5 0 0 1 25 0c-3-2-7-3-12.5-3s-9.5 1-12.5 3z" fill="${hr}" opacity=".75"/>`][L.hs];
+ return`<svg width="${sz}" height="${sz}" viewBox="0 0 64 64" aria-hidden="true" class="av"><rect width="64" height="64" rx="10" fill="#1a222b"/><circle cx="32" cy="30" r="24" fill="${col}" opacity=".08"/><path d="M8 64c2-14 12-20 24-20s22 6 24 20z" fill="${col}"/><path d="M24 44l8 8 8-8" fill="none" stroke="#0e1217" stroke-opacity=".35" stroke-width="2"/><rect x="27" y="36" width="10" height="10" rx="3" fill="${sk}"/><circle cx="32" cy="28" r="13" fill="${sk}"/>${hair}<circle cx="27.5" cy="29" r="1.4" fill="#1a1412"/><circle cx="36.5" cy="29" r="1.4" fill="#1a1412"/><path d="M28.5 34.5q3.5 2.5 7 0" stroke="#1a1412" stroke-width="1.2" fill="none" opacity=".6"/><rect x="40" y="52" width="8" height="4" rx="1" fill="#0e1217" opacity=".35"/></svg>`}
+const pips=s=>`<span class="pips" aria-label="Skill ${s} of 5">${[1,2,3,4,5].map(i=>`<i class="${i<=s?'on':''}"></i>`).join('')}</span>`;
+const QTEXT={med:(n,p)=>`${n}’s sister works the docks on ${p}. She’s sick, and the clinic wants payment up front.`,food:(n,p)=>`${n}’s old crew on ${p} is on short rations after a supply run fell through.`,elec:(n,p)=>`${n} owes a favour to a repair shop on ${p}, and the shop is out of parts.`,lux:(n,p)=>`${n} hasn’t sent anything home to ${p} in a long time.`};
+function maybeQuest(){if(Math.random()>.22)return;const free=S.crew.filter(c=>!c.quest);if(!free.length)return;const c=pick(free),fn=first(c);let q;
+ const dueTo=id=>S.day+Math.ceil(2*Math.sqrt(dist(S.at,id)*AU/G)/DAY*2)+12;
+ if(Math.random()<.35&&c.home!==S.at)q={type:'visit',to:c.home,due:dueTo(c.home),txt:`${fn} has family on ${P(c.home).n} and hasn’t seen them in two years.`};
+ else{const to=pick(PORTS.filter(p=>p.id!==S.at)),g=pick(['med','food','elec','lux']);q={type:'deliver',to:to.id,g,q:ri(2,5),due:dueTo(to.id),txt:QTEXT[g](fn,to.n)}}
+ const ask=q.type==='visit'?`Asks if the ship can dock at ${P(q.to).n} by day ${q.due}.`:`Asks if you can haul ${q.q} ${GD(q.g).n} to ${P(q.to).n} by day ${q.due}. You buy it, you carry it.`;
+ modal(`${fn} needs a favour`,`${q.txt}\n\n${ask}\n\nDo this and ${fn} won’t forget it. Refuse, and ${fn} won’t forget that either.`,[{l:'Tell them yes',f:()=>{c.quest=q;log(`Promised ${fn}: ${q.type==='visit'?'dock at '+P(q.to).n:q.q+' '+GD(q.g).n+' to '+P(q.to).n} by day ${q.due}.`);save();render()}},{l:'Tell them no',f:()=>{mor(-12,x=>x===c);log(`You told ${fn} no. ${fn} went quiet.`,'bad');save();render()}}])}
+function checkQuests(){const done=[];for(const c of S.crew){const q=c.quest;if(!q)continue;const fn=first(c);
+ if(S.at===q.to&&(q.type==='visit'||(S.cargo[q.g]&&S.cargo[q.g].q>=q.q))){if(q.type==='deliver'){S.cargo[q.g].q-=q.q;if(S.cargo[q.g].q<=0)delete S.cargo[q.g]}
+  c.quest=null;mor(30,x=>x===c);const up=c.s<5;if(up)c.s++;log(`Favour done for ${fn}.${up?` ${ROLES[c.role].n} rating now ${c.s}.`:''}`,'good');done.push(`${fn} doesn’t say much, but ${fn} doesn’t have to. Favour done.${up?` ${fn}’s ${ROLES[c.role].n.toLowerCase()} rating rises to ${c.s}.`:''}`)}
+ else if(S.day>q.due){c.quest=null;mor(-25,x=>x===c);log(`${fn}’s deadline passed. ${fn} hasn’t said anything. ${fn} doesn’t need to.`,'bad')}}
+ return done}
+function checkQuits(){const gone=[];S.crew=S.crew.filter(c=>{if(c.morale<15&&Math.random()<.6*(1-.12*(capSk('lead')-1))){gone.push(c);return false}return true});ST().lost+=gone.length;for(const c of gone)log(`${c.n} (${ROLES[c.role].n}) signed off the ship.`,'bad');return gone}
+const feeOf=c=>Math.round(c.fee*(1-.05*(capSk('neg')-1)));
+function hire(id){const h=S.hire[S.at],c=h&&h.list.find(x=>x.id===id);if(!c||busy||S.crew.length>=berths()||S.cr<feeOf(c))return;const paid=feeOf(c);S.cr-=paid;h.list=h.list.filter(x=>x.id!==id);const fee=paid;delete c.fee;S.crew.push(c);log(`Signed ${c.n} as ${ROLES[c.role].n.toLowerCase()}. Signing bonus: ${fmt(fee)}.`,'good');save();render()}
+function fire(id){const c=S.crew.find(x=>x.id===id);if(!c||busy)return;const only=c.role==='pilot'&&S.crew.filter(x=>x.role==='pilot').length===1;
+ modal(`Dismiss ${c.n}?`,`Severance is ${fmt(wage(c)*3)}. The rest of the crew will watch how you handle it.${only?'\n\nThis is your only pilot. Nobody flies until you hire another.':''}`,[{l:'Dismiss',f:()=>{S.cr-=wage(c)*3;S.crew=S.crew.filter(x=>x!==c);mor(-4);log(`${c.n} paid off and put ashore.`);save();render()}},{l:'Keep them',f:()=>{}}])}
+function bonus(id){const c=S.crew.find(x=>x.id===id);if(!c||busy||S.cr<500)return;S.cr-=500;mor(c.trait==='greedy'?32:20,x=>x===c);log(`Bonus of 500 cr transferred to ${c.n}.`);save();render()}
+
+
+/* ---------- world ---------- */
+function pos(p,day){const a=(p.a0+360*day/p.P)*Math.PI/180;return{x:p.r*Math.cos(a),y:p.r*Math.sin(a)}}
+function dist(a,b){const p=pos(P(a),S.day),q=pos(P(b),S.day);return Math.hypot(p.x-q.x,p.y-q.y)}
+const cap=()=>CL().cargo+15*count('pod'),tank=()=>CL().tank+(has('tank')?60:0);
+const used=()=>Object.values(S.cargo).reduce((a,c)=>a+c.q,0)+S.con.reduce((a,c)=>a+c.q,0);
+const strainDay=g=>g<=1?0:Math.round((g-1)**1.3*9*(has('couch')?.5:1)*(1-.07*best('med'))*(CL().strain||1));
+function plan(dest,g){const from=pos(P(S.at),S.day);let t=1,d=0;
+ for(let i=0;i<4;i++){const q=pos(dest,S.day+t);d=Math.hypot(q.x-from.x,q.y-from.y)*AU;t=2*Math.sqrt(d/(g*G))/DAY}
+ const dv=g*G*t*DAY,days=Math.max(1,Math.ceil(t));
+ return{g,days,fuel:Math.ceil(dv/1e5*(has('tune')?.85:1)*(1-.04*Math.max(0,best('pilot')-1))*CL().fuel*(S.cap&&S.cap.bg==='belt'&&(P(S.at).r>2||dest.r>2)?.9:1)),au:d/AU,from,to:pos(dest,S.day+days),strain:strainDay(g)*days}}
+
+/* ---------- markets ---------- */
+function mid(pid,gid){return GD(gid).b*(P(pid).m[gid]||1)*(1-.4*S.mk[pid][gid])*polMul(pid,gid)}
+const qmF=()=>S&&S.crew?.01*best('qm'):0;
+const buyP=(p,g)=>Math.round(mid(p,g)*1.04*(1-qmF())*(S.pol?tierBuy(P(p).f):1)*(1-.01*(capSk('neg')-1))),sellP=(p,g)=>Math.round(mid(p,g)*.96*(1+qmF())*(S.pol?tierSell(P(p).f):1)*(1+.01*(capSk('neg')-1)));
+function drift(){for(const p of PORTS)for(const g of GOODS){const s=S.mk[p.id][g.id];S.mk[p.id][g.id]=cl(s-s*.05+rnd(-.07,.07),-1,1)}}
+function snap(){for(const p of PORTS){const h=S.hist[p.id]||(S.hist[p.id]=[]),o={};for(const g of GOODS)o[g.id]=Math.round(mid(p.id,g.id));h.push({d:S.day,p:o});if(h.length>40)h.shift()}}
+function known(pid){if(flag('live')){const o={};for(const g of GOODS)o[g.id]=Math.round(mid(pid,g.id));return{age:0,p:o}}const lag=Math.max(1,Math.round(dist(S.at,pid)*((has('comms')||flag('comms'))?.5:1)*(1-.25*bl('relay')))),h=S.hist[pid];let e=h[0];for(const x of h)if(x.d<=S.day-lag)e=x;return{age:S.day-e.d,p:e.p}}
+function news(){const p=pick(PORTS.filter(q=>!q.site)),g=pick(GOODS),short=Math.random()<.55;S.mk[p.id][g.id]=short?-.95:.95;
+ log(short?`Market bulletin, ${p.n}: ${g.n} shortfall. Buyers bidding above index.`:`Market bulletin, ${p.n}: ${g.n} surplus. Prices sliding.`,'news')}
+
+/* ---------- contracts ---------- */
+function genBoard(pid){const list=[],others=PORTS.filter(p=>p.id!==pid&&!p.site);
+ if(!P(pid).site){const okTo=others.filter(p=>!banned(P(pid).f,p.f));for(let i=0;i<4;i++){const to=pick(okTo.length?okTo:others),au=dist(pid,to.id),g=pick(GOODS),q=ri(4,14),sealed=Math.random()<.15,rush=!sealed&&Math.random()<.25;
+  const t1=2*Math.sqrt(au*AU/G)/DAY,due=S.day+Math.ceil(t1*(rush?1.05:1.8))+(rush?0:2);
+  const reward=Math.round((900+au*1100+q*45)*(rush?1.7:1)*(sealed?2.2:1)/50)*50;
+  list.push({id:Math.random().toString(36).slice(2,9),from:pid,to:to.id,g:g.id,q,due,reward,sealed,rush})}
+  if(flag('vip'))for(let i=0;i<2;i++){const to=pick(others),au=dist(pid,to.id),t1=2*Math.sqrt(au*AU/G)/DAY;list.push({id:Math.random().toString(36).slice(2,9),from:pid,to:to.id,g:null,q:0,vip:1,due:S.day+Math.ceil(t1*1.4)+1,reward:Math.round((2500+au*2200)/50)*50})}}
+ if(!P(pid).site&&S.pol)polContracts(pid,list);
+ S.board[pid]={d:S.day,list};if(S.hire)genHire(pid)}
+const cname=c=>c.vip?'VIP passengers':`${c.q} ${GD(c.g).n}`;
+/* ---------- state ---------- */
+const ST=()=>S.st||(S.st={earn:0,trips:0,cons:0,late:0,events:0,lost:0,peak:S.cr||0,ports:[S.at||'luna']});
+function log(t,k=''){S.log.push({d:S.day,t,k});if(S.log.length>80)S.log.shift()}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function load(){try{const t=localStorage.getItem(KEY);if(t){const o=JSON.parse(t);if(o&&o.v===1){S=o;S.trip=null;resetSites();
+ if(!S.mods){const u=S.up||{};S.mods={};if(u.couch)S.mods.crewA='couch';if(u.pod>=1)S.mods.cargoA='pod';if(u.pod>=2)S.mods.cargoB='pod';if(u.tank)S.mods.engA='tank';if(u.tune)S.mods[u.tank?'engB':'engA']='tune';if(u.pdc)S.mods.hpL='pdc'}
+ if(!S.crew){S.crew=startCrew(S.morale??80);S.hire={}}
+ if(!S.cap)S.cap=makeCap('ind');
+ if(!S.cls){S.cls='watney';S.name='Halcyon Debt';const mp={crewA:'c0',crewB:'c1',cargoA:'g0',cargoB:'g1',engA:'e0',engB:'e1',hpL:'h0',hpR:'h1'},nm={};for(const k in S.mods)nm[mp[k]||k]=S.mods[k];S.mods=nm}
+ if(!S.claims)S.claims=[];if(S.levFound===undefined)S.levFound=0;if(S.base===undefined)S.base=null;if(!S.conv)S.conv=[];
+ if(!S.loans){S.loans=S.loan>0?[{id:'l0',bank:'T',p:S.loan,rate:.01,pay:S.pay||4000,next:S.nextPay||S.day+30,missed:S.missed||0,why:'Starting loan',start:1}]:[];}
+ for(const c of S.conv)if(c.done)convertSite(c.id,false);if(!S.pol)initPol();
+ let add=false;for(const p of PORTS)if(!S.mk[p.id]){S.mk[p.id]={};for(const g of GOODS)S.mk[p.id][g.id]=rnd(-.3,.3);add=true}if(add)snap();
+ return true}}}catch(e){console.error(e)}return false}
+function fix(){S.cond=cl(S.cond,0,100);S.fuel=cl(S.fuel,0,tank());S.hull=Math.min(hullMax(),S.hull)}
+/* ---------- sound ---------- */
+let OPT=(()=>{try{return Object.assign({vol:.7,speed:'normal'},JSON.parse(localStorage.getItem('trade-opts')||'{}'))}catch(e){return{vol:.7,speed:'normal'}}})(),MG=null;
+const saveOpt=()=>{try{localStorage.setItem('trade-opts',JSON.stringify(OPT))}catch(e){}};
+let AC=null,sfxOn=(()=>{try{return localStorage.getItem('trade-sfx')!=='off'}catch(e){return true}})(),sfxLast={};
+const ICON_ON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg>',ICON_OFF='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="m22 9-6 6M16 9l6 6"/></svg>';
+function sfxIcon(){const b=$('#sfxb');if(b){b.innerHTML=sfxOn?ICON_ON:ICON_OFF;b.title=sfxOn?'Sound on':'Sound off'}}
+function tone(f,t0,dur,type='sine',vol=.12,f2){const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(f,t0);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t0+dur);g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(vol,t0+.01);g.gain.exponentialRampToValueAtTime(.0001,t0+dur);o.connect(g).connect(MG);o.start(t0);o.stop(t0+dur+.02)}
+function noise(t0,dur,fq,vol=.15,fq2){const n=Math.floor(AC.sampleRate*dur),b=AC.createBuffer(1,n,AC.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=Math.random()*2-1;const s=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain();s.buffer=b;f.type='lowpass';f.frequency.setValueAtTime(fq,t0);if(fq2)f.frequency.exponentialRampToValueAtTime(fq2,t0+dur);g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(vol,t0+dur*.25);g.gain.exponentialRampToValueAtTime(.0001,t0+dur);s.connect(f).connect(g).connect(MG);s.start(t0)}
+function sfx(k){if(!sfxOn)return;try{if(!AC){AC=new (window.AudioContext||window.webkitAudioContext)();MG=AC.createGain();MG.connect(AC.destination)}MG.gain.value=OPT.vol*1.4;if(AC.state==='suspended')AC.resume();const now=performance.now();if(now-(sfxLast[k]||0)<90)return;sfxLast[k]=now;const t=AC.currentTime+.01;
+ ({click:()=>tone(1400,t,.035,'square',.025),
+  burn:()=>{noise(t,1.6,180,.22,900);tone(55,t,1.4,'sawtooth',.05,90)},
+  dock:()=>{tone(180,t,.12,'square',.06);noise(t,.18,600,.18);tone(120,t+.16,.22,'square',.07);noise(t+.16,.25,400,.2)},
+  alert:()=>{tone(880,t,.14,'square',.05);tone(660,t+.18,.14,'square',.05)},
+  hit:()=>{noise(t,.45,1200,.35,120);tone(70,t,.4,'sine',.2,35)},
+  coin:()=>{tone(1320,t,.08,'triangle',.08);tone(1760,t+.07,.18,'triangle',.08)},
+  level:()=>[523,659,784,1047].forEach((f,i)=>tone(f,t+i*.09,.25,'triangle',.07)),
+  win:()=>[392,523,659,784,1047].forEach((f,i)=>tone(f,t+i*.12,.5,'triangle',.08)),
+  bad:()=>{tone(330,t,.5,'sawtooth',.05,110);tone(220,t+.25,.7,'sawtooth',.05,70)}})[k]?.()}catch(e){}}
+let DL=null;try{window.claude?.use?.('downloads').then(d=>{DL=d}).catch(()=>{})}catch(e){}
+function openSettings(){const sp=[['normal','Normal'],['fast','Fast'],['instant','Instant']];
+ const ex=`<div class="setg">
+ <div><h4>Sound</h4><div class="seg"><button class="${sfxOn?'on':''}" data-a="opt" data-k="snd" data-v="1">On</button><button class="${sfxOn?'':'on'}" data-a="opt" data-k="snd" data-v="0">Off</button></div>
+  <input type="range" id="optvol" min="0" max="1" step="0.05" value="${OPT.vol}" aria-label="Volume" ${sfxOn?'':'disabled'}><div class="mut">Volume ${Math.round(OPT.vol*100)}%</div></div>
+ <div><h4>Burn speed</h4><div class="seg">${sp.map(([k,l])=>`<button class="${OPT.speed===k?'on':''}" data-a="opt" data-k="speed" data-v="${k}">${l}</button>`).join('')}</div><div class="mut">How fast the days tick past while you’re in transit. Events still stop the clock.</div></div>
+ <div><h4>Reference</h4><div class="seg"><button data-a="opt" data-k="ency">Encyclopedia</button></div></div>
+ <div><h4>Save</h4><div class="seg"><button data-a="opt" data-k="exp">Export save</button><button data-a="opt" data-k="imp">Import save</button></div><div class="mut">Your game saves to this browser after every turn. Export a copy to back it up or move it to another device.</div></div>
+ <div><h4>Game</h4><div class="seg"><button data-a="opt" data-k="new">New game</button></div></div></div>`;
+ modal('Settings','',[{l:'Close',f:()=>{}}],ex)}
+function optAct(k,v){
+ if(k==='snd'){sfxOn=v==='1';try{localStorage.setItem('trade-sfx',sfxOn?'on':'off')}catch(e){}sfxIcon();sfx('click')}
+ if(k==='speed'){OPT.speed=v;saveOpt()}
+ if((k==='new'||k==='imp')&&busy&&!S.over)return modal('In transit','Finish the burn first. You can start over or load a save once you’re docked.',[{l:'Back',f:openSettings}]);
+ if(k==='ency')return modal('Encyclopedia','Entries are still being compiled.',[{l:'Back',f:openSettings}]);
+ if(k==='new')return modal('Start over?','Your current run will be lost. This can’t be undone unless you’ve exported a save.',[{l:'Cancel',f:openSettings},{l:'Start a new game',f:newGame}]);
+ if(k==='exp'){save();const t=localStorage.getItem(KEY);if(!t)return;const fn=`trade-${(S.name||'save').replace(/[^\w-]+/g,'-')}-day${S.day}.json`;if(DL){DL.save({filename:fn,data:t}).then(()=>{log('Save exported.');save()}).catch(()=>{})}else{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t],{type:'application/json'}));a.download=fn;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500);log('Save exported.')}}
+ if(k==='imp'){const f=$('#impf');f.value='';f.onchange=()=>{const file=f.files[0];if(!file)return;file.text().then(t=>{let o;try{o=JSON.parse(t)}catch(e){o=null}
+  if(!o||o.v!==1||!o.cls||!CLASSES[o.cls])return modal('Import failed','That file isn’t a save from this game.',[{l:'Back',f:openSettings}]);
+  modal('Load this save?',`The ${String(o.name||'ship').replace(/[<>&]/g,'')}, day ${+o.day||0}. Your current run will be replaced.`,[{l:'Cancel',f:openSettings},{l:'Load save',f:()=>{try{localStorage.setItem(KEY,t)}catch(e){}if(load()){animDay=S.day;busy=false;render();if(S.over)modal('Registry closed','This run has ended.',[{l:'New game',f:newGame}],capLog(false))}}}])})};f.click();return}
+ openSettings()}
+let NG=null;
+const ngClean=v=>(v||'').replace(/[<>&"'\\]/g,'').replace(/\s+/g,' ').trim().slice(0,28);
+const BG_OPEN={navy:'Twenty years in Concord grey, and now a ship of your own. The harbour master at Luna Yards salutes out of habit.',
+ mars:'Luna Yards logs a former Directorate officer taking command. Somebody in Concord intelligence will read that line twice.',
+ belt:'Belt-born, with your name on a registry at last. Back home they’d say you finally got off the rock. You’d say you brought it with you.',
+ corp:'Ten years moving other people’s freight for other people’s profit. The margins are yours now. So are the losses.',
+ smug:'Clean registry, clean manifest, clean record. Officially. Luna customs doesn’t know your face yet, and you’d like to keep it that way.',
+ doc:'You spent years keeping crews alive. Now you get to decide where they fly, and that turns out to be a different kind of responsibility.',
+ ind:'No service record, no old debts worth mentioning. Just you, a ship and a long way to go.'};
+function ngDraw(){const st=NG.step,mt=$('#mt'),mx=$('#mx'),mo=$('#mo');
+ const nav=(next,label='Next')=>`<div class="ngn"><button data-a="ng" data-k="back" ${st===0?'disabled':''}>Back</button><button class="pri" data-a="ng" data-k="next" ${next?'':'disabled'}>${label}</button></div>`;
+ const rf=r=>Object.keys(r).length?Object.entries(r).map(([f,v])=>`<span style="color:var(--${f})">${FN[f]} ${v>0?'+':'−'}${Math.abs(v)}</span>`).join(''):'<span>No faction ties</span>';
+ if(st===0){mt.textContent='Choose your class';mx.textContent='Every captain starts somewhere. The Terran Concord Bank will finance any of these three, at a price. Select one to see her specs.';
+  const ks=['watney','pox','mule'],k=NG.cls,c=k&&CLASSES[k];
+  mo.innerHTML=`<div class="ngp">Step 1 of 4 · Class</div><div class="ngo">${ks.map(x=>`<button class="${x===k?'on':''}" data-a="ng" data-k="cls" data-v="${x}">${CLASSES[x].n} class<small>${CLASSES[x].role}</small></button>`).join('')}</div>
+  <div class="ngd">${c?`<h3>${c.n}-class ${c.role.toLowerCase()}</h3><p>${c.d}</p><div class="ngs"><span>Cargo ${c.cargo}</span><span>Reaction mass ${c.tank}</span><span>Hull ${c.hull}</span><span>${c.berths} berths</span><span>${c.hp} mount${c.hp>1?'s':''}</span><span>Max ${c.maxg} g</span><span>Bank note ${fmt(c.loan)}</span></div>`:'<p class="mut">Select a class above.</p>'}</div>`+nav(!!c)}
+ if(st===1){const c=CLASSES[NG.cls];mt.textContent='Name your ship';mx.textContent=`Your ${c.n}-class ${c.role.toLowerCase()} needs a name for the registry. Pick something you won’t mind hearing over comms for the next twenty years.`;
+  mo.innerHTML=`<div class="ngp">Step 2 of 4 · Ship name</div><div class="ngi"><input id="ngin" maxlength="28" value="${esc(NG.ship)}" aria-label="Ship name"><button data-a="ng" data-k="rship">Random</button></div>`+nav(true)}
+ if(st===2){const bs=['navy','mars','belt','corp','smug','doc'],k=NG.bg,b=k&&BG[k];mt.textContent='Your history';mx.textContent='Who were you before you took command? Your past opens some doors and closes others. Select one to see what it brings.';
+  const sk=b?Object.entries(b.sk).map(([x,v])=>`<span>${CSK[x].n} +${v}</span>`).join(''):'';
+  mo.innerHTML=`<div class="ngp">Step 3 of 4 · Background</div><div class="ngo">${bs.map(x=>`<button class="${x===k?'on':''}" data-a="ng" data-k="bg" data-v="${x}">${BG[x].n}</button>`).join('')}</div>
+  <div class="ngd">${b?`<h3>${b.n}</h3><p>${b.d}</p><div class="ngs">${sk}${rf(b.rep)}</div>`:'<p class="mut">Select a background above.</p>'}</div>`+nav(!!b)}
+ if(st===3){mt.textContent='Your name';mx.textContent=`The ${NG.ship} needs a captain of record. ${BG[NG.bg].n}, and the name on the papers is…`;
+  mo.innerHTML=`<div class="ngp">Step 4 of 4 · Captain</div><div class="ngi"><input id="ngin" maxlength="28" value="${esc(NG.cap)}" aria-label="Captain name"><button data-a="ng" data-k="rcap">Random</button></div>`+nav(true,'Take command')}
+ $('#modal').hidden=false;const inp=$('#ngin');if(inp){inp.focus();inp.select();inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();ngAct('next')}}}else($('#mo .on')||$('#mo button:not(:disabled)'))?.focus()}
+function ngAct(k,v){const inp=$('#ngin');if(inp){if(NG.step===1)NG.ship=inp.value;if(NG.step===3)NG.cap=inp.value}
+ if(k==='cls')NG.cls=v;if(k==='bg')NG.bg=v;if(k==='rship')NG.ship=pick(SHIP_NAMES.concat('Halcyon Debt').filter(n=>n!==NG.ship));if(k==='rcap')NG.cap=pick(FIRST)+' '+pick(LAST);
+ if(k==='back')NG.step=Math.max(0,NG.step-1);
+ if(k==='next'){if(NG.step===1){NG.ship=ngClean(NG.ship);if(!NG.ship)NG.ship='Halcyon Debt'}if(NG.step===3){NG.cap=ngClean(NG.cap);if(!NG.cap)NG.cap=pick(FIRST)+' '+pick(LAST);$('#modal').hidden=true;const n=NG;NG=null;return newGame(n.cls,n.bg,n.ship,n.cap)}NG.step++}
+ ngDraw()}
+function newGame(cls,bg,ship,cap){
+ if(!cls||!bg){NG={step:0,cls:null,bg:null,ship:'Halcyon Debt',cap:pick(FIRST)+' '+pick(LAST)};return ngDraw()}
+ resetSites();const C=CLASSES[cls];
+ S={v:1,day:-12,cr:15000,cls,name:ship,loans:[],at:'luna',fuel:C.tank,hull:C.hull,cond:100,mods:{},crew:startCrew(80),hire:{},cargo:{},con:[],board:{},rep:{T:0,M:0,O:0},mk:{},hist:{},log:[],trip:null,over:false,won:false,claims:[],levFound:0,base:null,conv:[],cap:Object.assign(makeCap(bg),{n:cap})};for(const f in BG[bg].rep)S.rep[f]+=BG[bg].rep[f];
+ initPol();for(const p of PORTS){S.mk[p.id]={};for(const g of GOODS)S.mk[p.id][g.id]=rnd(-.3,.3)}
+ for(let d=-12;d<=0;d++){S.day=d;drift();snap()}
+ S.day=0;animDay=0;sel=null;selSlot=null;tab='market';S.log=[];const l=newLoan('T',C.loan,`Original note on the ${S.name}. Excluded from your credit limit.`);l.start=1;genBoard('luna');
+ log(`Registry transferred: the ${S.name}, ${C.n}-class ${C.role.toLowerCase()}. The Terran Concord Bank holds the note: ${fmt(C.loan)} outstanding, ${fmt(l.pay)} due every 30 days.`);
+ save();render();if(S.pol.war)log(`Standing bulletin: ${FN[PN[S.pol.war.k][0]]} and ${FN[PN[S.pol.war.k][1]]} are at war. Their space is a war zone.`,'pol');
+ modal(`${S.name}, home port Luna`,`${BG_OPEN[bg]}\n\n`+`Three people signed on with you: a pilot, an engineer and a medic. They’ll follow you into the dark as long as the pay clears and the air stays breathable. Miss a payroll and you’ll find out how loyal they really are.\n\n`+`The Terran Concord Bank owns most of this ship. That’s ${fmt(C.loan)} on the note and ${fmt(l.pay)} every thirty days, and they don’t take excuses. Everything else is up to you: buy cheap and sell dear, take contracts, and haul whatever cargo you can live with.\n\n`+`Nothing out here sits still. The planets swing around the sun, so a route that’s four days today could be nine next season. Prices from the far stations are already stale by the time the lightspeed lag delivers them. Burn harder and you get there sooner, but you pay for it in reaction mass and in your crew’s bones.\n\n`+`And mind the politics. The Terran Concord, the Mars Directorate and the Outer Reach Union share this system the way three dogs share a bone. When they fight, the space between them turns dangerous. The Factions tab will tell you who’s angry at whom.`,[{l:'Release docking clamps',f:()=>{}}],`<div class="capw">${avatar({role:'cap',look:S.cap.look},64)}<div><b>Captain ${esc(S.cap.n)}</b><div class="g">${BG[bg].n}</div><div class="mut">${C.n}-class ${C.role.toLowerCase()} ${esc(S.name)}</div></div></div>`)}
+/* ---------- time ---------- */
+function tick(){S.day++;drift();{const st=ST();st.peak=Math.max(st.peak,S.cr)}if(Math.random()<.1)news();
+ S.cr-=wages();if(S.cr<0){mor(-8);mor(-6,c=>c.trait==='greedy');log('Payroll failed to clear. The crew noticed.','bad')}
+ payLoans();if(S.over)return;baseDay();siteDay();polDay();
+ snap();fix()}
+function crewDay(g){const gal=has('galley'),medb=has('medbay'),md=best('med');
+ if(g>1){S.cond-=strainDay(g);if(g>=2)for(const c of S.crew){let d=c.trait==='thrill'?1:c.trait==='cautious'?-3:-2;if(d<0&&gal)d/=2;mor(d,x=>x===c)}}
+ else{S.cond+=5+md+(medb?3:0)+(isBg('doc')?2:0);mor(gal?2:1)}
+ if(S.trip)mor(-1,c=>c.trait==='homebody');
+ if(S.trip&&has('drones'))S.hull=Math.min(hullMax(),S.hull+2);
+ fix();if(S.cond<35&&Math.random()<.15*(1-.15*md)){const c=Math.round((md?(medb?600:1200):2000)*(isBg('doc')?.5:1));S.cr-=c;mor(-8);log(`Medical: crew member injured under sustained g. Treatment billed at ${fmt(c)}${md?'':', station rates, no medic aboard'}.`,'bad')}fix()}
+function wait(){if(busy)return;tick();crewDay(0);if(atBase()&&bl('quarters')){mor(3*bl('quarters'));S.cond+=5;fix()}if(!S.board[S.at]||S.day-S.board[S.at].d>=4)genBoard(S.at);save();render()}
+function checkWin(){if(!S.won&&debt()<=0){S.won=true;log('All notes cleared.','good');sfx('win');modal('Note cleared','Final payment cleared on day '+S.day+'. The '+S.name+' is yours, free and clear.\n\nNo more bank. Keep flying.',[{l:'Keep flying',f:()=>{}}])}}
+function capLog(dead){const st=ST(),c=S.cap,yrs=S.day>=365?`${(S.day/365).toFixed(1)} years`:`${S.day} days`;
+ const ep=dead?`Captain ${esc(c.n)} died in command. ${S.crew.length?`${S.crew.length} crew outlived you.`:''}`:S.won?`The note was cleared. The ${esc(S.name)} was free and clear.`:st.cons>=20?`A reliable name on a hundred manifests. The stations will notice the gap.`:st.cons>=5?`Long enough to learn the lanes. Not long enough to own them.`:`Most captains don’t make it past their first year. Neither did you.`;
+ const it=(l,v)=>`<div><span>${l}</span><b>${v}</b></div>`;
+ return`<div class="clog"><h4>Captain’s log · ${esc(c.n)}</h4><div class="gr">${it('Time in command',yrs)}${it('Command level',c.lvl)}${it('Credits earned',fmt(Math.round(st.earn)))}${it('Peak balance',fmt(Math.round(st.peak)))}${it('Burns flown',st.trips)}${it('Stations visited',`${st.ports.length} of ${PORTS.length}`)}${it('Contracts delivered',st.cons+(st.late?` <span style="display:inline;font-size:12px">(${st.late} late)</span>`:''))}${it('Events survived',st.events)}${it('Crew who walked',st.lost)}${it('Debt outstanding',fmt(Math.round(debt())))}</div><p class="ep">${ep}</p></div>`}
+function gameOver(why){S.over=true;busy=false;save();sfx('bad');modal('Registry closed',why,[{l:'New game',f:newGame}],capLog(/died/.test(why)))}
+
+/* ---------- travel ---------- */
+function depart(pid,g){if(busy||S.over)return;const pl=plan(P(pid),g);
+ if(pl.fuel>S.fuel||!best('pilot')||g>CL().maxg||refused(P(pid).f))return;sfx('burn');ST().trips++;
+ S.fuel-=pl.fuel;const ch=Math.min(.7,.15+pl.days*.06);
+ S.trip={from:S.at,dest:pid,g,f:pl.from,t:pl.to,dep:S.day,days:pl.days,ev:Math.random()<ch?ri(1,Math.max(1,pl.days-1)):-1,salv:Math.random()<((P(pid).r>2||P(S.at).r>2)?.05:.025)};if(S.trip.salv&&S.trip.ev<0)S.trip.ev=ri(1,Math.max(1,pl.days-1));
+ busy=true;log(`Burn plotted: ${P(S.at).n} to ${P(pid).n} at ${g} g, ${pl.days} days.`);render();stepDay()}
+function stepDay(){const start=performance.now(),d0=S.day,len=reduce||OPT.speed==='instant'?40:Math.max(OPT.speed==='fast'?60:160,(OPT.speed==='fast'?500:1600)/S.trip.days);
+ const fr=now=>{const k=Math.min(1,(now-start)/len);animDay=d0+k;draw();if(k<1)return requestAnimationFrame(fr);
+  tick();if(S.over)return;crewDay(S.trip.g);renderTop();renderLog();if(tab==='ship')$('#shipview').innerHTML=shipSVG();
+  if(S.day-S.trip.dep===S.trip.ev){S.trip.ev=-1;return runEvent(cont)}cont()};
+ requestAnimationFrame(fr)}
+function cont(){if(S.over)return;if(S.hull<=0)return gameOver(`Hull integrity failure. The ${S.name} is lost with all hands.`);if(S.day-S.trip.dep>=S.trip.days)arrive();else stepDay()}
+function arrive(){S.at=S.trip.dest;S.trip=null;busy=false;animDay=S.day;sel=null;const port=P(S.at);
+ log(`Docking clamps engaged at ${port.n}.`);sfx('dock');{const st=ST();if(!st.ports.includes(S.at))st.ports.push(S.at)}addXP(6);
+ const F=port.f,inF=FAC.includes(F);
+ const found=inF?S.con.filter(c=>c.sealed&&(F==='T'||F==='M'||(c.kind==='covert'&&P(c.to).f===F))&&Math.random()<(c.hid?.08:.3)*capCust(F)):[];if(found.length){const sl=found,n=sl.length,cov=sl.some(c=>c.kind==='covert'&&P(c.to).f===F);S.con=S.con.filter(c=>!found.includes(c));S.cr-=cov?7000:4000;S.rep[F]-=cov?13:5;log(`Customs inspection at ${port.n}: ${n} sealed manifest${n>1?'s':''} failed scan. Cargo impounded, ${cov?'7,000':'4,000'} cr fine.${cov?` ${FN[F]} intelligence wants a word about who sent it.`:''}`,'bad')}
+ const cb=inF?contraFind(F,.5*capCust(F),.1*capCust(F)):[];if(cb.length){const n=seizeContra(cb);S.cr-=2000;S.rep[F]-=3;log(`Customs at ${port.n}: ${n} units of enemy-origin cargo seized under the embargo. Fine: 2,000 cr.`,'bad')}
+ for(const c of S.con.filter(c=>c.to===S.at)){const late=S.day>c.due,pay=Math.round((late?(strict(c)?0:c.reward/2):c.reward)*(late&&strict(c)?1:sealDelivery(c))*(1+.03*(capSk('neg')-1)));if(!late)addXP(c.kind?25:15);S.cr+=pay;{const st=ST();st.cons++;if(late)st.late++;st.earn+=pay}if(pay>0)setTimeout(()=>sfx('coin'),350);if(FAC.includes(port.f)&&!c.kind&&!c.reroute)S.rep[port.f]+=late?0:2;if(c.kind&&!late&&!c.reroute)conEffects(c);log(late&&!pay?`Delivered ${cname(c)} past deadline. The client refused payment.`:`Delivered ${cname(c)}${late?' past deadline':''}. Payment cleared: ${fmt(pay)}.`,late&&!pay?'bad':'good')}
+ S.con=S.con.filter(c=>c.to!==S.at);
+ if(!S.board[S.at]||S.day-S.board[S.at].d>=4)genBoard(S.at);
+ mor(15,c=>c.trait==='homebody'&&c.home===S.at);
+ const done=checkQuests(),gone=checkQuits();
+ tab='market';save();render();
+ const msg=[...done,...gone.map(c=>`${c.n} (${ROLES[c.role].n}) cleared out their bunk and signed off. No forwarding address.`)];
+ if(gone.length&&!best('pilot'))msg.push('No pilot aboard. Nobody flies until you hire one.');
+ if(msg.length)modal('Crew report',msg.join('\n\n'),[{l:'Continue',f:maybeQuest}]);else maybeQuest()}
+
+/* ---------- events ---------- */
+function loseCargo(fr){let lost=0;for(const k in S.cargo){const n=Math.ceil(S.cargo[k].q*fr);S.cargo[k].q-=n;lost+=n;if(S.cargo[k].q<=0)delete S.cargo[k]}return lost?`They strip ${lost} units of cargo from the hold.`:'They find nothing worth the trouble and leave.'}
+function hullHit(a,b){const h=ri(a,b);S.hull-=h;sfx('hit');return` Hull damage: ${h} points.`}
+function events(){const tr=S.trip,outer=P(tr.dest).r>2||P(tr.from).r>2,inner=P(tr.dest).r<2,st=flag('stealth');const E=[distress,debris,pod];if(outer){E.push(pirates);if(!st)E.push(pirates)}if(inner&&(!st||Math.random()<.5))E.push(patrol);if(flag('strange'))E.push(anomaly,anomaly);if(S.con.some(x=>x.sealed&&!x.sec))E.push(crateEvent,crateEvent);{const df=P(tr.dest).f;if(FAC.includes(df)&&facState(df))E.push(checkpoint,checkpoint)}const zf=zoneFacs();if(zf.length){if(zf.some(refused))E.push(warAttack,warAttack,warAttack,warAttack);else E.push(warPatrol,warPatrol)}return E}
+const debris=()=>({t:'Micrometeoroid strike',x:'Impact alarms. Something small and fast just went through the outer hull.',o:[{l:'Damage report',f:()=>'Damage control patches the breach.'+hullHit(Math.round(4*(1-.1*best('eng'))),Math.round(15*(1-.1*best('eng'))))}]});
+const pod=()=>({t:'Drifting container',x:'Unregistered cargo container on a slow tumble. No beacon, no owner of record.',o:[
+ {l:'Match and grapple (−4 mass)',f:()=>{if(S.fuel<4)return'Not enough reaction mass to match vectors.';S.fuel-=4;const g=pick(GOODS),n=Math.min(ri(2,6),cap()-used());if(n<=0)return'Grappled and opened. No room in the hold.';const c=S.cargo[g.id]||(S.cargo[g.id]={q:0,cost:0});c.cost=c.cost*c.q/(c.q+n);c.q+=n;addOrig(c,'N',n);return`Grappled and opened: ${n} units of ${g.n}. Salvage law says it’s yours.`}},
+ {l:'Let it tumble',f:()=>'You let it go by.'}]});
+function runEvent(done){const e=S.trip.salv?(S.trip.salv=0,derelict()):pick(events())();sfx('alert');ST().events++;modal(e.t,e.x,e.o.map(o=>({l:o.l,tag:o.tag,dis:o.dis,why:o.why,f:()=>{const r=o.f();addXP(4);if(r&&r.chain)return openCrate(r.chain,done);fix();renderTop();modal(e.t,r,[{l:'Continue',f:done}])}})))}
+
+/* ---------- actions ---------- */
+function buy(g,n){let k=0,t=0;while(k<n&&used()<cap()){const p=buyP(S.at,g);if(S.cr<p)break;S.cr-=p;t+=p;const c=S.cargo[g]||(S.cargo[g]={q:0,cost:0});c.cost=(c.cost*c.q+p)/(c.q+1);c.q++;S.mk[S.at][g]=cl(S.mk[S.at][g]-.025,-1,1);k++}
+ if(k){addOrig(S.cargo[g],P(S.at).f,k);log(`Bought ${k} ${GD(g).n} for ${fmt(t)}.`)}save();render()}
+function sell(g,n){const c=S.cargo[g];if(!c)return;let k=0,t=0;while(k<n&&c.q>0){const p=sellP(S.at,g);S.cr+=p;t+=p;c.q--;S.mk[S.at][g]=cl(S.mk[S.at][g]+.025,-1,1);k++}
+ takeOrig(c,k,P(S.at).f);const pr=t-c.cost*k;ST().earn+=t;if(t>0)sfx('coin');log(`Sold ${k} ${GD(g).n} for ${fmt(t)} (${pr>=0?'+':''}${fmt(pr)}).`,pr>=0?'good':'bad');if(c.q<=0)delete S.cargo[g];save();render()}
+function accept(id){const b=S.board[S.at],c=b.list.find(x=>x.id===id);if(!c||used()+c.q>cap())return;b.list=b.list.filter(x=>x.id!==id);S.con.push(c);if(c.sealed)mor(-8,x=>x.trait==='cautious');log(`Contract signed: ${cname(c)} to ${P(c.to).n}, deadline day ${c.due}.`);save();render()}
+function svc(k){const p=P(S.at);if(p.site&&!atBase()&&k!=='leave')return;const disc=atBase()?1-.2*bl('dock'):1,fp=Math.max(1,Math.round(p.fp*disc));
+ if(k==='fuel'){const n=Math.min(tank()-S.fuel,Math.floor(S.cr/fp));if(n<=0)return;S.fuel+=n;S.cr-=n*fp;log(`Took on ${n} reaction mass. Fuel bill: ${fmt(n*fp)}.`)}
+ if(k==='repair'){const rate=Math.max(1,Math.round(repRate()*disc)),n=Math.min(hullMax()-S.hull,Math.floor(S.cr/rate));if(n<=0)return;S.hull+=n;S.cr-=n*rate;log(`Yard crews patched ${n} points of hull. Bill: ${fmt(n*rate)}.`)}
+ if(k==='leave'){const cost=atBase()&&bl('quarters')?0:1200;if(S.cr<cost)return;S.cr-=cost;tick();tick();mor(30);S.cond+=30;fix();log(`Two days of shore leave${cost?'':' at home'}. The crew comes back slower, and happier.`,'good');if(!S.board[S.at]||S.day-S.board[S.at].d>=4)genBoard(S.at)}
+ save();render()}
+function fitMod(mid){const v=MODS[mid],sd=SLOT(selSlot);if(!sd||S.mods[selSlot]||busy||!isYard(S.at)||S.cr<v.c||v.k!==sd.k||(!v.multi&&has(mid)))return;
+ S.cr-=v.c;S.mods[selSlot]=mid;log(`Yard work complete: ${v.n} installed.`,'good');save();render()}
+function unfit(){const m=S.mods[selSlot];if(!m||busy||!isYard(S.at)||(m==='pod'&&used()>cap()-15)||(m==='quarters'&&S.crew.length>berths()-2))return;const r=Math.round(MODS[m].c/2);
+ delete S.mods[selSlot];S.cr+=r;fix();log(`${MODS[m].n} pulled and sold for ${fmt(r)}.`);save();render()}
+
+let _sd=7;const srnd=()=>(_sd=(_sd*16807)%2147483647)/2147483647;
+function person(x,fy,suit,skin,hair,o={}){let s='';const sit=o.sit;
+ if(sit)s+=`<path d="M${x-7} ${fy-20}h14l6 18h-6l-4-12h-10z" fill="${suit}" opacity=".85"/><rect x="${x-8}" y="${fy-44}" width="16" height="26" rx="6" fill="${suit}"/>`;
+ else s+=`<rect x="${x-7}" y="${fy-22}" width="6" height="22" rx="2" fill="${suit}" opacity=".8"/><rect x="${x+1}" y="${fy-22}" width="6" height="22" rx="2" fill="${suit}" opacity=".8"/><rect x="${x-6.5}" y="${fy-3}" width="5" height="3" rx="1" fill="#15191e"/><rect x="${x+1.5}" y="${fy-3}" width="5" height="3" rx="1" fill="#15191e"/><rect x="${x-9}" y="${fy-46}" width="18" height="27" rx="6" fill="${suit}"/>`;
+ const t=fy-(sit?44:46);
+ s+=`<rect x="${x-9}" y="${t+10}" width="18" height="3" fill="#0b0f14" opacity=".35"/><rect x="${x+2}" y="${t+4}" width="5" height="3" rx="1" fill="#e8ebf0" opacity=".5"/><rect x="${x-13}" y="${t+2}" width="5" height="18" rx="2.5" fill="${suit}"/><rect x="${x+8}" y="${t+2}" width="5" height="18" rx="2.5" fill="${suit}"/><circle cx="${x}" cy="${t-8}" r="8" fill="${skin}"/><path d="M${x-8} ${t-9}a8 8 0 0 1 16 0c-3-3-6-4-8-4s-5 1-8 4z" fill="${hair}"/><circle cx="${x+3}" cy="${t-8}" r="1" fill="#1a1412"/>`;
+ if(o.tag)s+=`<rect x="${x+12}" y="${t-24}" width="26" height="15" rx="3" fill="#0b0f14" stroke="${suit}"/><text x="${x+25}" y="${t-13}" class="kci" fill="${suit}">${o.tag}</text>`;
+ return`<g class="crew">${s}</g>`}
+function crate(x,y,w,h,c,lab=true){return`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="1.5" fill="${c}"/><rect x="${x}" y="${y}" width="${w}" height="${(h*.18).toFixed(1)}" fill="#fff" opacity=".18"/><rect x="${x}" y="${y+h-3}" width="${w}" height="3" fill="#000" opacity=".3"/><path d="M${x+2} ${y+2}h4M${x+2} ${y+2}v4M${x+w-2} ${y+h-2}h-4M${x+w-2} ${y+h-2}v-4" stroke="#0b0f14" stroke-opacity=".5" stroke-width="1.4" fill="none"/>${lab&&w>16?`<rect x="${(x+w*.28).toFixed(1)}" y="${(y+h*.42).toFixed(1)}" width="${(w*.44).toFixed(1)}" height="${Math.max(3,h*.14).toFixed(1)}" fill="#0b0f14" opacity=".45"/>`:''}`}
+function screen(x,y,w,h,col='#7fe3ff'){let s=`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="2" fill="#0a1218" stroke="#3d4855"/>`;for(let i=0;i<Math.floor((h-4)/5);i++)s+=`<rect x="${x+3}" y="${y+3+i*5}" width="${((.3+srnd()*.6)*(w-6)).toFixed(1)}" height="2" fill="${col}" opacity="${(.45+srnd()*.5).toFixed(2)}"/>`;return s}
+const light=(x1,x2,y)=>`<rect x="${x1}" y="${y}" width="${x2-x1}" height="3" rx="1.5" fill="#e6f8ff" filter="url(#kglow)"/><path d="M${x1} ${y+3}L${x1-20} ${y+90}H${x2+20}L${x2} ${y+3}Z" fill="url(#kcone)"/>`;
+const grate=(x1,x2,y)=>`<rect x="${x1}" y="${y}" width="${x2-x1}" height="8" fill="url(#kgrate)"/><rect x="${x1}" y="${y}" width="${x2-x1}" height="1.5" fill="#56616e"/>`;
+function modArt(m,x,y,w,h,list){const cx=x+w/2,fy=y+h-18;switch(m){
+ case'couch':{let s='';const ch=Math.min(h-48,74);for(let i=0;i<3;i++){const xx=cx-46+i*32;s+=`<path d="M${xx} ${fy}V${fy-ch+10}a10 10 0 0 1 20 0V${fy}Z" fill="url(#kmetal)" stroke="#a9b7c7" stroke-width="1.2"/><rect x="${xx+3}" y="${fy-ch-4}" width="14" height="10" rx="4" fill="#2c3540" stroke="#a9b7c7"/><rect x="${xx+5}" y="${fy-ch-1}" width="10" height="2.5" rx="1" fill="#7fe3ff" filter="url(#kglow)"/><path d="M${xx+2} ${fy-ch*.55}h16M${xx+2} ${fy-ch*.25}h16" stroke="#c9b66a" stroke-width="2.5" opacity=".7"/>`}return s}
+ case'galley':return`<rect x="${x+8}" y="${y+30}" width="${w-16}" height="10" rx="2" fill="#2c3540" stroke="#a9b7c7"/><rect x="${x+14}" y="${y+22}" width="16" height="8" rx="1" fill="#e9d8c4"/><rect x="${x+w-38}" y="${y+18}" width="24" height="12" rx="1" fill="#0a1218" stroke="#3d4855"/><rect x="${x+w-35}" y="${y+21}" width="18" height="2" fill="#ffb38a"/><rect x="${cx-40}" y="${fy-40}" width="80" height="9" rx="2" fill="url(#kmetal)" stroke="#a9b7c7"/><rect x="${cx-4}" y="${fy-31}" width="8" height="31" fill="#46515e"/><rect x="${cx-42}" y="${fy-22}" width="16" height="22" rx="3" fill="url(#kmetal)"/><rect x="${cx+26}" y="${fy-22}" width="16" height="22" rx="3" fill="url(#kmetal)"/><circle cx="${cx-20}" cy="${fy-44}" r="4" fill="#ff8a9a"/><circle cx="${cx+18}" cy="${fy-44}" r="4" fill="#5fd1a0"/>`;
+ case'medbay':return`<rect x="${x+10}" y="${fy-24}" width="${w-20}" height="12" rx="3" fill="url(#kmetal)" stroke="#a9b7c7"/><rect x="${x+12}" y="${fy-32}" width="22" height="9" rx="4" fill="#cfd8e2"/><rect x="${x+14}" y="${fy-12}" width="4" height="12" fill="#46515e"/><rect x="${x+w-18}" y="${fy-12}" width="4" height="12" fill="#46515e"/><rect x="${x+w-48}" y="${y+18}" width="36" height="26" rx="2" fill="#0a1218" stroke="#5f8fa3"/><path d="M${x+w-44} ${y+32}h6l3-7 5 14 3-7h9" stroke="#5fd1a0" fill="none" stroke-width="1.5"/><path d="M${x+22} ${y+18}h8v8h8v8h-8v8h-8v-8h-8v-8h8z" fill="#5fd1a0" filter="url(#kglow)"/>`;
+ case'quarters':{let s='';const bw=w/2-12;for(const bx of[x+8,x+w/2+4]){s+=`<rect x="${bx}" y="${y+16}" width="3" height="${fy-y-16}" fill="#56616e"/><rect x="${bx+bw-3}" y="${y+16}" width="3" height="${fy-y-16}" fill="#56616e"/>`;for(const yy of[y+38,fy-12])s+=`<rect x="${bx}" y="${yy}" width="${bw}" height="10" rx="2" fill="#6b7f95" stroke="#a9b7c7"/><rect x="${bx+3}" y="${yy-5}" width="14" height="6" rx="2" fill="#e8e4dc"/>`}return s}
+ case'pod':{let s=`<rect x="${x+3}" y="${y+2}" width="${w-6}" height="${h-18}" fill="none" stroke="#56616e" stroke-width="1.5"/>`;for(let i=0;i<15;i++){const xx=x+6+(i%5)*21,yy=y+h-32-Math.floor(i/5)*15,f=list[i];s+=f?crate(xx,yy,19,13,f,false):`<rect x="${xx+.5}" y="${yy+.5}" width="18" height="12" rx="1" fill="none" stroke="#2f3843" stroke-dasharray="2 2"/>`}return s}
+ case'hidden':return`<rect x="${x+12}" y="${y+6}" width="${w-24}" height="${h-24}" rx="3" fill="url(#khatch)" stroke="#a9b7c7"/><rect x="${cx-8}" y="${y+h/2-12}" width="16" height="13" rx="2" fill="#d9c77e"/><path d="M${cx-5} ${y+h/2-12}v-4a5 5 0 0 1 10 0v4" stroke="#d9c77e" fill="none" stroke-width="2"/>`;
+ case'tank':{const fr=S.fuel/tank(),gh=h-52;return`<rect x="${cx-26}" y="${y+8}" width="52" height="${h-28}" rx="24" fill="url(#kcyl)" stroke="#8e98a6" stroke-width="1.5"/><rect x="${cx-6}" y="${y+18}" width="12" height="${gh}" rx="5" fill="#081014" stroke="#3d4855"/><rect x="${cx-5}" y="${(y+18+gh*(1-fr)).toFixed(1)}" width="10" height="${(gh*fr).toFixed(1)}" rx="4" fill="url(#kliq)"/>`}
+ case'tune':return`<rect x="${x+8}" y="${y+10}" width="${w-16}" height="${h-30}" rx="4" fill="url(#kmetal)" stroke="#a9b7c7"/>`+[0,1,2].map(i=>{const gx=x+28+i*28,gy=y+28;return`<circle cx="${gx}" cy="${gy}" r="9" fill="#0a1218" stroke="#a9b7c7"/><path d="M${gx} ${gy}l${4+i} -5" stroke="#ff8a9a" stroke-width="1.5"/>`}).join('')+screen(x+16,y+46,w-32,20,'#5fd1a0');
+ case'drones':return`<rect x="${x+8}" y="${fy-30}" width="${w-16}" height="9" rx="1" fill="url(#kmetal)" stroke="#a9b7c7"/><rect x="${x+14}" y="${fy-21}" width="5" height="21" fill="#46515e"/><rect x="${x+w-19}" y="${fy-21}" width="5" height="21" fill="#46515e"/>`+[[x+28,y+26],[x+58,y+18],[x+86,y+32]].map(([dx,dy])=>`<path d="M${dx-10} ${dy}l10-8 10 8-10 8z" fill="url(#kmetal)" stroke="#a9b7c7"/><circle cx="${dx}" cy="${dy}" r="2.5" fill="#5fd1a0" filter="url(#kglow)"/>`).join('');
+ default:return`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="url(#kslats)"/><path d="M${cx} ${y+h/2-22}l14 8v16l-14 8-14-8v-16z" fill="#10151b" stroke="#3d4855"/><path d="M${cx-6} ${y+h/2-6}h12M${cx} ${y+h/2-12}v12" stroke="#6b7785" stroke-width="2"/>`}}
+
+/* ---------- ship cutaway ---------- */
+function kdefs(C,inner,cut){const h=C.hc;return`<defs>
+<linearGradient id="khull" x1="0" x2="1"><stop offset="0" stop-color="${h[0]}"/><stop offset=".07" stop-color="${h[1]}"/><stop offset=".55" stop-color="${h[2]}"/><stop offset="1" stop-color="${h[3]}"/></linearGradient>
+<linearGradient id="kmetal" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5d6a78"/><stop offset="1" stop-color="#2a323c"/></linearGradient>
+<linearGradient id="kwall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#26313c"/><stop offset="1" stop-color="#151b22"/></linearGradient>
+<linearGradient id="kwallw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${C.trim?'#3b342a':'#33302b'}"/><stop offset="1" stop-color="#1a1917"/></linearGradient>
+<linearGradient id="kcyl" x1="0" x2="1"><stop offset="0" stop-color="#232a33"/><stop offset=".3" stop-color="#7a8796"/><stop offset=".55" stop-color="#3c4652"/><stop offset="1" stop-color="#1c2229"/></linearGradient>
+<linearGradient id="kcone" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#cfefff" stop-opacity=".22"/><stop offset="1" stop-color="#cfefff" stop-opacity="0"/></linearGradient>
+<linearGradient id="kwin" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${C.trim?'#fff3d6':'#d8f6ff'}"/><stop offset="1" stop-color="${C.alien?'#6b4fd1':C.trim?'#b08a3e':'#2f7fa0'}"/></linearGradient>
+<linearGradient id="kliq" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a9eeff"/><stop offset="1" stop-color="#25708b"/></linearGradient>
+<linearGradient id="kbell" x1="0" x2="1"><stop offset="0" stop-color="#252b33"/><stop offset=".28" stop-color="#7b838d"/><stop offset=".5" stop-color="#424a54"/><stop offset="1" stop-color="#171b21"/></linearGradient>
+<linearGradient id="kplo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${C.alien?'#b49bff':'#ff6f84'}" stop-opacity=".95"/><stop offset=".45" stop-color="${C.alien?'#9d7bff':'#ff5d73'}" stop-opacity=".45"/><stop offset="1" stop-color="#ff5d73" stop-opacity="0"/></linearGradient>
+<linearGradient id="kpli" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="#ffd6dd" stop-opacity=".55"/><stop offset="1" stop-color="#ffd6dd" stop-opacity="0"/></linearGradient>
+<linearGradient id="krad" x1="0" x2="1"><stop offset="0" stop-color="#3b2a2e"/><stop offset=".5" stop-color="#6a3a42"/><stop offset="1" stop-color="#2a2024"/></linearGradient>
+<radialGradient id="kcore"><stop offset="0" stop-color="#ffffff"/><stop offset=".3" stop-color="#ff9fae"/><stop offset="1" stop-color="#ff5d73" stop-opacity="0"/></radialGradient>
+<radialGradient id="kblue"><stop offset="0" stop-color="#ffffff"/><stop offset=".35" stop-color="#9fe6ff"/><stop offset="1" stop-color="#3a8fb0" stop-opacity="0"/></radialGradient>
+<radialGradient id="kviolet"><stop offset="0" stop-color="#ffffff"/><stop offset=".35" stop-color="#c6b3ff"/><stop offset="1" stop-color="#6b4fd1" stop-opacity="0"/></radialGradient>
+<pattern id="kgrate" width="6" height="8" patternUnits="userSpaceOnUse"><rect width="6" height="8" fill="#2a333d"/><rect x="1" y="1.5" width="4" height="5" fill="#12171d"/></pattern>
+<pattern id="khatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" fill="#2b333d"/><rect width="2.5" height="7" fill="#46515e"/></pattern>
+<pattern id="khaz" width="16" height="16" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="16" height="16" fill="#1c2229"/><rect width="8" height="16" fill="${C.stripe}"/></pattern>
+<pattern id="knet" width="12" height="12" patternUnits="userSpaceOnUse"><path d="M0 0L12 12M12 0L0 12" stroke="#c9b66a" stroke-width=".8" opacity=".5"/></pattern>
+<pattern id="kslats" width="10" height="8" patternUnits="userSpaceOnUse"><rect width="10" height="8" fill="#141920"/><rect y="6" width="10" height="2" fill="#1d242c"/></pattern>
+<pattern id="krock" width="40" height="40" patternUnits="userSpaceOnUse"><rect width="40" height="40" fill="#3a332d"/><circle cx="8" cy="10" r="3" fill="#2e2823"/><circle cx="28" cy="26" r="5" fill="#2e2823"/><circle cx="30" cy="6" r="1.5" fill="#4a4139"/><circle cx="12" cy="32" r="2" fill="#4a4139"/></pattern>
+<filter id="kglow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+<filter id="ksoft" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="14"/></filter>
+<filter id="kshadow" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="10" stdDeviation="14" flood-color="#000" flood-opacity=".55"/></filter>
+${inner?`<clipPath id="kinner"><path d="${inner}"/></clipPath>`:''}${cut?`<clipPath id="kcut"><rect x="0" y="122" width="1400" height="3000"/></clipPath>`:''}
+</defs>`}
+function hullPath(W,top,yb,taper,style){const cx=450,h=W/2,R=cx+h,L=cx-h;let a,z;
+ if(style==='wedge'){a=`M${cx} ${top-20} L${R-W*.1} ${top+120} L${R} ${top+180}`;z=`L${L+W*.1} ${top+120} Z`}
+ else if(style==='blunt'){a=`M${cx-W*.28} ${top+10} L${cx+W*.28} ${top+10} Q${R} ${top+10} ${R} ${top+90} L${R} ${top+180}`;z=`L${L} ${top+90} Q${L} ${top+10} ${cx-W*.28} ${top+10} Z`}
+ else{a=`M${cx} ${top} C${cx+W*.23} ${top} ${R-W*.12} ${top+65} ${R-W*.07} ${top+140} L${R} ${top+180}`;z=`L${L+W*.07} ${top+140} C${L+W*.12} ${top+65} ${cx-W*.23} ${top} ${cx} ${top} Z`}
+ return`${a} L${R} ${yb} L${R-taper} ${yb+taper+5} L${L+taper} ${yb+taper+5} L${L} ${yb} L${L} ${top+180} ${z}`}
+function shipGeo(C){const cols=C.cols||2,BW=112,GP=6,SH=22,IW=cols*BW+(cols+2)*GP+SH,HW=IW+36,cx=450,xl=cx-HW/2,xr=cx+HW/2,il=xl+18,ir=xr-18;
+ const lft=Math.floor(cols/2),colX=[];let x=il+GP,shaft=0;for(let i=0;i<cols;i++){if(i===lft){shaft=x;x+=SH+GP}colX.push(x);x+=BW+GP}
+ const rows=C.bays.map(n=>Math.max(1,Math.ceil(n/cols))),baseRows=Math.ceil(C.cargo/(5*cols)),D={};let y=122;
+ D.flight=[y,266];y=272;D.crew=[y,y+rows[0]*136+14];y=D.crew[1]+6;D.cargo=[y,y+12+rows[1]*70+baseRows*30+14];y=D.cargo[1]+6;D.eng=[y,y+40+rows[2]*112+8];y=D.eng[1]+6;D.drive=[y,y+180];
+ return{cols,BW,IW,HW,cx,xl,xr,il,ir,colX,shaft,rows,baseRows,D,yb:D.drive[1]+4}}
+function shipSVG(){_sd=7;const C=CL(),G=shipGeo(C),{D,colX,xl,xr,il,ir,cx,yb}=G,sc=G.shaft+11;
+ const HULL=hullPath(G.HW,30,yb,40,C.nose),INNER=hullPath(G.IW,60,yb-4,31,C.nose);
+ const u=[];S.con.forEach(c=>{for(let i=0;i<c.q;i++)u.push('#d95468')});Object.values(S.cargo).forEach(c=>{for(let i=0;i<c.q;i++)u.push('#6f8799')});
+ const podU={};let k0=C.cargo;for(const s of slotList())if(s.k==='cargo'&&S.mods[s.id]==='pod'){podU[s.id]=u.slice(k0,k0+15);k0+=15}
+ const g=S.trip?S.trip.g:0,bellB=yb+45+103,tip=bellB+80+g*50,fr=S.fuel/tank(),hm=hullMax();
+ const bayBox=s=>{const i=+s.id.slice(1),c=i%G.cols,r=Math.floor(i/G.cols);if(s.k==='crew')return[colX[c],D.crew[0]+8+r*136,G.BW,128];if(s.k==='cargo')return[colX[c],D.cargo[0]+10+r*70,G.BW,64];return[colX[c],D.eng[0]+38+r*112,G.BW,106]};
+ const bay=s=>{const[x,y,w,h]=bayBox(s),m=S.mods[s.id];
+  return`<g class="bay${selSlot===s.id?' on':''}${m?'':' empty'}" data-a="slot" data-id="${s.id}" tabindex="0" role="button" aria-label="${s.deck}: ${m?MODS[m].n:'empty bay'}"><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="rgba(0,0,0,0)"/>${modArt(m,x,y,w,h,podU[s.id]||[])}<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="4" class="bx" fill="none"/><rect x="${x+w/2-38}" y="${y+h-17}" width="76" height="15" rx="3" fill="#0b0f14" opacity=".78"/><text x="${x+w/2}" y="${y+h-5.5}" class="kbl">${m?MODS[m].s:'Empty bay'}</text></g>`};
+ const bandTop=D.cargo[0]+12+G.rows[1]*70,bandBot=bandTop+G.baseRows*30;
+ let crates='';for(let i=0;i<C.cargo;i++){const row=Math.floor(i/(5*G.cols)),j=i%(5*G.cols),col=Math.floor(j/5),kk=j%5,xx=colX[col]+1+kk*22,yy=bandBot-28-row*30,f=u[i];
+  crates+=f?crate(xx,yy,20,27,f):`<rect x="${xx+.5}" y="${yy+.5}" width="19" height="26" rx="1.5" fill="none" stroke="#2a333d" stroke-dasharray="3 3"/>`}
+ const mk=Object.keys(S.mods).find(q=>S.mods[q]==='medbay'&&SLOT(q));let medSpot=[sc+30,D.crew[1]-6];if(mk){const b=bayBox(SLOT(mk));medSpot=[b[0]+b[2]-22,b[1]+b[3]-2]}
+ let crew='';crew+=person(500,252,'#f0c45a',SKIN[S.cap.look.sk],HAIR[S.cap.look.hr],{sit:1,tag:'CPT'});const spots={pilot:[[400,252,1]],med:[medSpot],eng:[[sc,D.eng[1]-6]],gun:[[sc,D.crew[1]-6]],qm:[[sc,D.cargo[1]-6]]},alt=[[sc-50,D.crew[1]-6],[sc,D.eng[0]+(D.eng[1]-D.eng[0])/2],[sc,bandTop],[sc+50,D.eng[1]-6],[sc-40,D.cargo[1]-6]],usd=new Set();
+ for(const c of S.crew){const sp=(spots[c.role]||[]).find(p=>!usd.has(p+''))||alt.find(p=>!usd.has(p+''));if(!sp)continue;usd.add(sp+'');crew+=person(sp[0],sp[1],ROLES[c.role].c,SKIN[c.look.sk],HAIR[c.look.hr],{sit:sp[2],tag:initials(c.n)})}
+ const hpSpots=[[xl-64,D.crew[0]+62,-1],[xr+64,D.cargo[0]+50,1],[xl-64,D.eng[0]+66,-1],[xr+64,D.crew[0]+96,1]];
+ const turret=(s,[tx,ty,side])=>{const m=S.mods[s.id],bx=side<0?xl:xr,on=selSlot===s.id;
+  let r=`<path d="M${bx} ${ty-20} L${tx-side*24} ${ty-10} L${tx-side*24} ${ty+10} L${bx} ${ty+20}Z" fill="url(#kmetal)" stroke="#56616e" stroke-width="1.5"/><g class="bay${on?' on':''}${m?'':' empty'}" data-a="slot" data-id="${s.id}" tabindex="0" role="button" aria-label="${s.deck}: ${m?MODS[m].n:'empty'}"><circle cx="${tx}" cy="${ty}" r="30" fill="${m?'#1b2229':'url(#kslats)'}"/>`;
+  if(m==='pdc')r+=`<circle cx="${tx}" cy="${ty}" r="22" fill="url(#kmetal)" stroke="#a9b7c7" stroke-width="1.2"/><rect x="${tx-7}" y="${ty-52}" width="5" height="34" rx="1.5" fill="#2c3540" stroke="#a9b7c7"/><rect x="${tx+2}" y="${ty-52}" width="5" height="34" rx="1.5" fill="#2c3540" stroke="#a9b7c7"/><rect x="${tx-9}" y="${ty-22}" width="18" height="12" rx="2" fill="#3d4855"/><circle cx="${tx}" cy="${ty}" r="5" fill="#ff5d73" filter="url(#kglow)"/>`;
+  else if(m==='comms')r+=`<circle cx="${tx}" cy="${ty}" r="22" fill="url(#kmetal)" stroke="#a9b7c7" stroke-width="1.2"/><path d="M${tx-14} ${ty+4}a14 14 0 0 1 28 0z" fill="#2c3540" stroke="#a9b7c7"/><path d="M${tx} ${ty-2}l-6-14M${tx} ${ty-2}l6-14" stroke="#a9b7c7" stroke-width="1.5"/><circle cx="${tx}" cy="${ty-18}" r="3" fill="#7fe3ff" filter="url(#kglow)" class="blink"/>`;
+  else r+=`<path d="M${tx-7} ${ty}h14M${tx} ${ty-7}v14" stroke="#6b7785" stroke-width="2"/>`;
+  r+=`<circle cx="${tx}" cy="${ty}" r="30" class="bx" fill="none"/></g>`;
+  const lx=side<0?xl-200:tx+40;return r+`<text x="${lx}" y="${side<0?ty-56:ty-6}" class="kh">${s.deck.replace(' hardpoint','')}</text><text x="${lx}" y="${side<0?ty-38:ty+12}" class="ks">${m?MODS[m].s:'Empty mount'}</text>`};
+ const scarPts=[[xr-10,D.cargo[0]+40],[xl+6,D.crew[0]+90],[xr-6,D.eng[0]+60],[xl+6,D.cargo[0]+90],[xr-10,D.flight[0]+120],[xl+6,D.drive[0]+40],[cx+20,yb+38],[cx-90,yb+38]];
+ const scars=scarPts.slice(0,Math.ceil((hm-S.hull)/(hm/8.3)));
+ const dl=(t,s,y)=>`<circle cx="${xl+2}" cy="${y}" r="3.5" fill="#7fc9e0"/><path d="M${xl} ${y}H${xl-56}" stroke="#3d4855"/><text x="${xl-200}" y="${y-4}" class="kt">${t}</text><text x="${xl-200}" y="${y+16}" class="ks">${s}</text>`;
+ const sx=xr+44,sy=D.eng[0]+(D.eng[1]-D.eng[0])/2-30;
+ const bar=(l,v,max,y,col)=>`<text x="${sx}" y="${y}" class="ks">${l}</text><text x="${sx+150}" y="${y}" class="ks" text-anchor="end" fill="#e8ebf0">${v} / ${max}</text><rect x="${sx}" y="${y+7}" width="150" height="7" rx="2" fill="#1a2129"/><rect x="${sx}" y="${y+7}" width="${(150*cl(v/max,0,1)).toFixed(1)}" height="7" rx="2" fill="${col}"/>`;
+ const rcs=[[xl,D.flight[0]+128,-1],[xr,D.flight[0]+128,1],[xl,D.drive[0]-40,-1],[xr,D.drive[0]-40,1]].map(([x,y,s])=>`<rect x="${s>0?x:x-12}" y="${y-14}" width="12" height="28" rx="2" fill="url(#kmetal)" stroke="#56616e"/><path d="M${x+s*12} ${y-8}h${s*7}M${x+s*12} ${y+8}h${s*7}M${x+s*12} ${y}h${s*5}" stroke="#a9b7c7" stroke-width="2.5"/>`).join('');
+ const fy0=D.drive[0]-18,fins=[-1,1].map(s=>{const bx=s<0?xl:xr;let r=`<path d="M${bx} ${fy0} L${bx+s*70} ${fy0+40} L${bx+s*70} ${fy0+145} L${bx} ${fy0+160}Z" fill="url(#krad)" stroke="#56616e" stroke-width="1.5"/>`;for(let i=0;i<6;i++)r+=`<path d="M${bx+s*8} ${fy0+26+i*21} L${bx+s*64} ${fy0+46+i*17}" stroke="#ff8a9a" stroke-opacity="${g?.6:.3}" stroke-width="1.2"/>`;return r}).join('');
+ const decks=[[122,D.flight[1],'url(#kwall)'],[D.crew[0],D.crew[1],'url(#kwallw)'],[D.cargo[0],D.cargo[1],'url(#kwall)'],[D.eng[0],D.eng[1],'url(#kwall)'],[D.drive[0],yb,'#0f1419']].map(([a,b,t])=>{let s=`<rect x="${xl}" y="${a}" width="${G.HW}" height="${b-a}" fill="${t}"/>`;for(let x=xl+36;x<xr;x+=46)s+=`<path d="M${x} ${a}V${b}" stroke="#0e141a" stroke-width="2"/><path d="M${x+2} ${a}V${b}" stroke="#2b3541"/>`;return s}).join('');
+ const bulk=[D.flight[1],D.crew[1],D.cargo[1],D.eng[1]].map(y=>`<rect x="${xl}" y="${y}" width="${G.HW}" height="6" fill="#4a5664"/><rect x="${xl}" y="${y}" width="${G.HW}" height="1.5" fill="#8e98a6"/>`).join('');
+ let rungs='';for(let y=130;y<D.drive[0];y+=12)rungs+=`<path d="M${G.shaft+2} ${y}H${G.shaft+20}" stroke="#3f4a57" stroke-width="2"/>`;
+ let fbars='';for(let i=0;i<12;i++)fbars+=`<rect x="${376+i*13}" y="${154+Math.floor(srnd()*8)}" width="9" height="${4+Math.floor(srnd()*8)}" fill="#7fe3ff" opacity=".55"/>`;
+ const lights=(y)=>colX.map(x=>light(x+10,x+G.BW-10,y)).join('');
+ const dt=D.drive[0],th=79*fr,ry=dt+90;
+ const tanks=[il+12,ir-68].map(tx=>`<rect x="${tx}" y="${dt+12}" width="56" height="130" rx="26" fill="url(#kcyl)" stroke="#8e98a6" stroke-width="1.5"/><rect x="${tx+22}" y="${dt+52}" width="12" height="80" rx="5" fill="#081014" stroke="#3d4855"/><rect x="${tx+23}" y="${(dt+131-th).toFixed(1)}" width="10" height="${th.toFixed(1)}" rx="4" fill="url(#kliq)"/><rect x="${tx}" y="${dt+37}" width="56" height="3" fill="#232a33"/><rect x="${tx}" y="${dt+117}" width="56" height="3" fill="#232a33"/>`).join('');
+ const coils=[0,45,90,135,180,225,270,315].map(a=>{const x=cx+44*Math.cos(a*Math.PI/180),y=ry+44*Math.sin(a*Math.PI/180);return`<rect x="${(x-5).toFixed(1)}" y="${(y-5).toFixed(1)}" width="10" height="10" rx="2" fill="#3d4855" stroke="#a9b7c7"/>`}).join('');
+ const cc=g?(C.alien?'url(#kviolet)':'url(#kcore)'):(C.alien?'url(#kviolet)':'url(#kblue)'),ring=C.alien?['#b49bff','#d8ccff']:g?['#ff8a9a','#ffb8c2']:['#7fe3ff','#bff0ff'];
+ let deco='';
+ if(C.armor)for(let y=D.crew[0];y<D.drive[0];y+=60)deco+=`<rect x="${xl-8}" y="${y}" width="8" height="52" rx="2" fill="#3a434d" stroke="#1d242c"/><rect x="${xr}" y="${y}" width="8" height="52" rx="2" fill="#3a434d" stroke="#1d242c"/>`;
+ if(C.pods)for(const s of[-1,1]){const x=s<0?xl-40:xr+8;deco+=`<rect x="${x}" y="${D.cargo[0]+10}" width="32" height="${D.cargo[1]-D.cargo[0]-20}" rx="16" fill="url(#kcyl)" stroke="#8e98a6"/>`}
+ if(C.dish)deco+=`<path d="M${xr-30} 150 l50 -40" stroke="#8e98a6" stroke-width="3"/><ellipse cx="${xr+30}" cy="102" rx="34" ry="14" transform="rotate(-38 ${xr+30} 102)" fill="url(#kmetal)" stroke="#a9b7c7" stroke-width="1.5"/><circle cx="${xr+30}" cy="102" r="3" fill="#7fe3ff" filter="url(#kglow)"/>`;
+ if(C.alien)deco+=[[xl+4,D.crew[0],xl+4,D.eng[1]],[xr-4,D.crew[0]+40,xr-4,D.eng[1]-40]].map(([a,b,c,d])=>`<path d="M${a} ${b} Q${a+(a<cx?-16:16)} ${(b+d)/2} ${c} ${d}" stroke="#9d7bff" stroke-width="2.5" fill="none" filter="url(#kglow)" opacity=".85"/>`).join('');
+ const chev=[60,78].map(y=>`<path d="M${cx-60} ${y+20} L${cx} ${y} L${cx+60} ${y+20}" stroke="${C.stripe}" stroke-width="4" fill="none" opacity=".75"/>`).join('');
+ const vbx=xl-210,vbw=G.HW+420,vbh=tip+30;
+ return`<svg viewBox="${vbx} 0 ${vbw} ${vbh}" role="img" aria-label="Cutaway of the ${S.name}">${kdefs(C,INNER,1)}
+ <text x="${xl-200}" y="52" class="kn">${S.name}</text><text x="${xl-200}" y="76" class="ks">${C.n}-class ${C.role.toLowerCase()}</text>
+ ${g?`<g class="flame2" style="transform-origin:${cx}px ${bellB}px"><path d="M${cx-90} ${bellB} Q${cx} ${tip+40} ${cx+90} ${bellB}Z" fill="url(#kplo)" filter="url(#ksoft)"/><path d="M${cx-78} ${bellB} Q${cx} ${tip} ${cx+78} ${bellB}Z" fill="url(#kplo)"/><path d="M${cx-46} ${bellB} Q${cx} ${bellB+(tip-bellB)*.6} ${cx+46} ${bellB}Z" fill="url(#kpli)"/>${g>=2?[0,1,2].map(i=>`<path d="M${cx} ${bellB+25+i*(tip-bellB)*.17}l9 9-9 9-9-9z" fill="#fff" opacity="${(.9-i*.25).toFixed(2)}" filter="url(#kglow)"/>`).join(''):''}</g>`:''}
+ ${fins}${deco}
+ <path d="M${cx-58} ${yb+45} L${cx+58} ${yb+45} L${cx+86} ${bellB} L${cx-86} ${bellB}Z" fill="url(#kbell)" stroke="#5a646f" stroke-width="1.5"/>${[0,1,2,3,4].map(i=>`<path d="M${cx-56-i*5.5} ${yb+58+i*19}H${cx+56+i*5.5}" stroke="#14181d" stroke-width="2.2"/>`).join('')}
+ ${g?`<ellipse cx="${cx}" cy="${bellB}" rx="86" ry="7" fill="${C.alien?'#d8ccff':'#ffc3cc'}" filter="url(#kglow)"/>`:`<ellipse cx="${cx}" cy="${bellB}" rx="86" ry="5" fill="#0b0f14"/>`}
+ <path d="${HULL}" fill="url(#khull)" stroke="${C.trim?'#d9b45f':'#7d8a99'}" stroke-width="2.5" filter="url(#kshadow)"/>${chev}
+ <path d="M386 90 C410 76 490 76 514 90 L508 106 C484 96 416 96 392 106Z" fill="url(#kwin)" filter="url(#kglow)" opacity=".9"/>${[412,440,460,488].map(x=>`<path d="M${x} 80 L${x+(x<450?2:-2)} 104" stroke="#1d242c" stroke-width="3"/>`).join('')}
+ <g clip-path="url(#kcut)"><path fill-rule="evenodd" d="${HULL} ${INNER}" fill="url(#khatch)"/>
+ <g clip-path="url(#kinner)">${decks}${bulk}
+ <rect x="${G.shaft}" y="122" width="22" height="${D.drive[0]-122}" fill="#090c10"/><path d="M${G.shaft} 122V${D.drive[0]}M${G.shaft+22} 122V${D.drive[0]}" stroke="#3d4855" stroke-width="1.5"/>${rungs}
+ ${light(380,520,124)}<rect x="350" y="200" width="200" height="22" rx="6" fill="#222b35" stroke="#46515e"/>${screen(360,186,40,26)}${screen(406,180,88,30)}${screen(500,186,40,26,'#ffb38a')}<rect x="372" y="150" width="156" height="22" fill="#0a1218" stroke="#3d4855"/>${fbars}
+ ${[400,500].map(x=>`<path d="M${x-16} 258 L${x-10} 222 Q${x} 214 ${x+10} 222 L${x+16} 258Z" fill="url(#kmetal)" stroke="#a9b7c7" stroke-width="1"/>`).join('')}${grate(il,ir,258)}
+ ${lights(D.crew[0]+2)}${slotList().filter(s=>s.k==='crew').map(bay).join('')}${grate(il,ir,D.crew[1]-8)}
+ ${lights(D.cargo[0]+2)}${slotList().filter(s=>s.k==='cargo').map(bay).join('')}
+ ${colX.map(x=>`<rect x="${x}" y="${bandTop-4}" width="${G.BW}" height="${bandBot-bandTop+4}" fill="url(#knet)" opacity=".6"/>`).join('')}${crates}${grate(il,ir,D.cargo[1]-8)}
+ ${lights(D.eng[0]+2)}${[['#5f8fa3',14],['#8b5a62',22],['#c9b66a',30]].map(([c,o])=>`<path d="M${il} ${D.eng[0]+o}H${ir}" stroke="${c}" stroke-width="5" opacity=".9"/>`).join('')}
+ ${slotList().filter(s=>s.k==='eng').map(bay).join('')}${grate(il,ir,D.eng[1]-8)}
+ ${tanks}<path d="M${il+68} ${dt+72} C${cx-40} ${dt+72} ${cx-40} ${ry} ${cx-26} ${ry} M${ir-68} ${dt+72} C${cx+40} ${dt+72} ${cx+40} ${ry} ${cx+26} ${ry}" stroke="#5f8fa3" stroke-width="6" fill="none"/>
+ <circle cx="${cx}" cy="${ry}" r="70" fill="${cc}" opacity="${g?1:.7}" filter="url(#ksoft)"/><circle cx="${cx}" cy="${ry}" r="44" fill="#141a21" stroke="#8e98a6" stroke-width="2.5"/>
+ <circle cx="${cx}" cy="${ry}" r="36" fill="none" stroke="${ring[0]}" stroke-width="3" stroke-dasharray="10 6" filter="url(#kglow)" class="${g?'spin2':''}" style="transform-origin:${cx}px ${ry}px"/><circle cx="${cx}" cy="${ry}" r="27" fill="none" stroke="${ring[1]}" stroke-width="3" stroke-dasharray="10 6" filter="url(#kglow)"/>${coils}
+ <circle cx="${cx}" cy="${ry}" r="14" fill="${cc}"/><circle cx="${cx}" cy="${ry}" r="6" fill="#fff"/><rect x="${il}" y="${D.drive[1]-30}" width="${G.IW}" height="12" fill="url(#khaz)"/>
+ ${crew}</g></g>
+ <path d="${INNER}" fill="none" stroke="#0b0f14" stroke-width="2" clip-path="url(#kcut)"/>
+ ${rcs}${slotList().filter(s=>s.k==='hp').map((s,i)=>turret(s,hpSpots[i])).join('')}
+ ${scars.map(([x,y])=>`<path d="M${x-6} ${y}l6-6 4 9 7-5 3 7" stroke="#ff7b72" stroke-width="2.2" fill="none" filter="url(#kglow)"/>`).join('')}
+ ${dl('Flight deck','Cockpit, sensors',198)}${dl('Crew deck',`${C.bays[0]} bay${C.bays[0]>1?'s':''}`,D.crew[0]+(D.crew[1]-D.crew[0])/2+30)}${dl('Cargo hold',`${used()} / ${cap()} units`,D.cargo[0]+(D.cargo[1]-D.cargo[0])/2)}${dl('Engineering',`${C.bays[2]} bay${C.bays[2]>1?'s':''}`,D.eng[0]+(D.eng[1]-D.eng[0])/2+20)}${dl('Drive','Core, tanks',ry)}
+ ${bar('Mass',S.fuel,tank(),sy,'#7fc9e0')}${bar('Hull',S.hull,hm,sy+46,S.hull<hm/2?'#ff7b72':'#7fc9e0')}
+ <text x="${sx}" y="${sy+92}" class="ks">Drive</text><text x="${sx+150}" y="${sy+92}" class="ks" text-anchor="end" fill="${g?'#ff9fae':'#e8ebf0'}">${g?'Burning '+g+' g':'Idle'}</text>
+ </svg>`}
+
+/* ---------- base cutaway ---------- */
+const BLAY=[['dock',0,0],['hangar',1,0],['ware',2,0],['shop',0,1],['refine',1,1],['quarters',2,1],['relay',0,2],['trade',1,2],['lab',2,2],['defense',1,3]];
+let selB=null;
+function bArt(k,x,y,w,h,l){const cx=x+w/2,fy=y+h-18;switch(k){
+ case'dock':return`<rect x="${cx-26}" y="${y+16}" width="52" height="${h-38}" rx="6" fill="#2c3540" stroke="#a9b7c7"/><rect x="${cx-18}" y="${y+24}" width="36" height="${h-54}" rx="4" fill="#0a1218" stroke="${l>1?'#7fe3ff':'#3d4855'}"/><path d="M${x+10} ${y+30}h18M${x+w-28} ${y+30}h18" stroke="#c9b66a" stroke-width="4"/>`;
+ case'hangar':return`<rect x="${x+10}" y="${y+14}" width="${w-20}" height="${h-36}" fill="url(#khaz)" opacity=".5"/><rect x="${x+16}" y="${y+20}" width="${w-32}" height="${h-48}" fill="#0f1419"/>${S.base.hangar.slice(0,3).map((e,i)=>`<path d="M${x+28+i*36} ${fy-6} l10 -34 l10 34z" fill="url(#kmetal)" stroke="#a9b7c7"/>`).join('')}`;
+ case'ware':{let s='';const n=Math.min(15,Math.ceil(wareUsed()/Math.max(1,wareCap())*15));for(let i=0;i<15;i++){const xx=x+12+(i%5)*24,yy=fy-22-Math.floor(i/5)*22;s+=i<n?crate(xx,yy,21,20,i%3?'#6f8799':'#7d93a8',false):`<rect x="${xx+.5}" y="${yy+.5}" width="20" height="19" fill="none" stroke="#2f3843" stroke-dasharray="2 2"/>`}return s}
+ case'shop':return`<rect x="${x+12}" y="${fy-26}" width="${w-24}" height="9" fill="url(#kmetal)" stroke="#a9b7c7"/><rect x="${x+18}" y="${fy-17}" width="5" height="17" fill="#46515e"/><rect x="${x+w-23}" y="${fy-17}" width="5" height="17" fill="#46515e"/><path d="M${x+w-40} ${y+16} v24 l-26 18" stroke="#a9b7c7" stroke-width="5" fill="none" stroke-linecap="round"/><circle cx="${x+w-66}" cy="${y+58}" r="5" fill="#ff8a9a" filter="url(#kglow)"/>`;
+ case'refine':return[x+22,x+60,x+98].slice(0,1+l).map(tx=>`<rect x="${tx}" y="${y+14}" width="30" height="${h-34}" rx="14" fill="url(#kcyl)" stroke="#8e98a6"/><rect x="${tx+11}" y="${y+40}" width="8" height="${h-70}" rx="3" fill="url(#kliq)"/>`).join('');
+ case'quarters':return[0,1].map(i=>`<rect x="${x+12+i*(w/2)}" y="${y+30}" width="${w/2-20}" height="9" rx="2" fill="#6b7f95" stroke="#a9b7c7"/><rect x="${x+12+i*(w/2)}" y="${fy-10}" width="${w/2-20}" height="9" rx="2" fill="#6b7f95" stroke="#a9b7c7"/><rect x="${x+14+i*(w/2)}" y="${y+25}" width="14" height="6" rx="2" fill="#e8e4dc"/>`).join('');
+ case'relay':return[0,1,2].map(i=>`<rect x="${x+16+i*42}" y="${y+14}" width="32" height="${h-36}" rx="2" fill="#1b222b" stroke="#56616e"/>`+[0,1,2,3].map(j=>`<rect x="${x+20+i*42}" y="${y+22+j*14}" width="24" height="3" fill="${(i+j)%3?'#7fe3ff':'#5fd1a0'}" opacity=".8"/>`).join('')).join('');
+ case'trade':return`<rect x="${x+18}" y="${fy-24}" width="${w-36}" height="10" fill="url(#kmetal)" stroke="#a9b7c7"/>${screen(x+20,y+16,50,30,'#5fd1a0')}${screen(x+78,y+16,50,30,'#ffb38a')}`;
+ case'lab':return`<rect x="${cx-18}" y="${y+12}" width="36" height="${h-34}" rx="16" fill="#123a46" stroke="#7fe3ff" stroke-width="1.5" opacity=".9"/><circle cx="${cx}" cy="${y+h/2-6}" r="8" fill="${S.cls==='leviathan'||S.levFound?'#9d7bff':'#5fd1a0'}" filter="url(#kglow)"/><rect x="${x+12}" y="${fy-16}" width="34" height="16" fill="url(#kmetal)"/><rect x="${x+w-46}" y="${fy-16}" width="34" height="16" fill="url(#kmetal)"/>`;
+ case'defense':return`<circle cx="${cx}" cy="${y+h/2-6}" r="26" fill="#0a1218" stroke="#5fd1a0"/><circle cx="${cx}" cy="${y+h/2-6}" r="14" fill="none" stroke="#5fd1a0" opacity=".5"/><path d="M${cx} ${y+h/2-6} l20 -14" stroke="#5fd1a0" stroke-width="2"/>`}return''}
+function baseSVG(){_sd=11;const b=S.base,p=P(b.site),here=atBase();
+ const pts=[];for(let i=0;i<28;i++){const a=i/28*Math.PI*2,r=385+(srnd()-.5)*50;pts.push([450+r*Math.cos(a),560+r*.92*Math.sin(a)])}
+ const rock='M'+pts.map(q=>q.map(v=>v.toFixed(1)).join(' ')).join(' L')+'Z';
+ const room=([k,c,r])=>{const x=212+c*164,y=330+r*124,w=150,h=112,l=bl(k),on=selB===k;
+  return`<g class="bay${on?' on':''}${l?'':' empty'}" data-a="bsel" data-id="${k}" tabindex="0" role="button" aria-label="${BMODS[k].n}${l?' level '+l:', not built'}">${l?`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="url(#kwall)"/>${light(x+14,x+w-14,y+2)}${bArt(k,x,y,w,h,l)}<rect x="${x}" y="${y+h-8}" width="${w}" height="8" fill="url(#kgrate)"/>`:`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#241f1b"/><path d="M${x+w/2} ${y+h/2-22}l14 8v16l-14 8-14-8v-16z" fill="#1a1613" stroke="#4a4139"/><path d="M${x+w/2-6} ${y+h/2-6}h12M${x+w/2} ${y+h/2-12}v12" stroke="#7a6d60" stroke-width="2"/>`}
+  <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="4" class="bx" fill="none"/><rect x="${x+w/2-50}" y="${y+h-19}" width="100" height="16" rx="3" fill="#0b0f14" opacity=".8"/><text x="${x+w/2}" y="${y+h-7}" class="kbl">${BMODS[k].n}${l?' · '+l:''}</text></g>`};
+ const turrets=[...Array(bl('defense'))].map((_,i)=>{const a=[-2.3,-1.57,-.84][i],x=450+372*Math.cos(a),y=560+342*Math.sin(a);return`<rect x="${x-14}" y="${y-8}" width="28" height="16" rx="3" fill="url(#kmetal)" stroke="#a9b7c7"/><rect x="${x-3}" y="${y-30}" width="6" height="24" fill="#2c3540" stroke="#a9b7c7"/>`}).join('');
+ const docked=here?`<path d="M450 100 l26 70 h-52z" fill="url(#khull)" stroke="#7d8a99" stroke-width="2"/><path d="M438 170 h24 l6 14 h-36z" fill="url(#kbell)"/>`:'';
+ return`<svg viewBox="40 40 820 940" role="img" aria-label="Cutaway of your base at ${p.n}">${kdefs({hc:['#6f7c8a','#4b5764','#36404b','#1b2128'],stripe:'#c9b66a'},null,0)}
+ <text x="60" y="88" class="kn">${p.n} base</text><text x="60" y="112" class="ks">${PERKS[p.perk]}</text>
+ <path d="${rock}" fill="url(#krock)" stroke="#5a5048" stroke-width="3" filter="url(#kshadow)"/>
+ ${bl('dock')?`<rect x="380" y="186" width="140" height="22" rx="6" fill="url(#kmetal)" stroke="#a9b7c7"/><rect x="430" y="168" width="40" height="20" fill="#2c3540" stroke="#a9b7c7"/><rect x="372" y="190" width="10" height="14" fill="#7fe3ff" filter="url(#kglow)"/><rect x="518" y="190" width="10" height="14" fill="#7fe3ff" filter="url(#kglow)"/>`:''}${docked}
+ ${bl('relay')?`<path d="M640 250 l40 -110" stroke="#8e98a6" stroke-width="4"/><ellipse cx="684" cy="130" rx="30" ry="12" transform="rotate(-30 684 130)" fill="url(#kmetal)" stroke="#a9b7c7"/><circle cx="684" cy="130" r="3" fill="#ff5d73" filter="url(#kglow)" class="blink"/>`:''}
+ ${bl('refine')?`<rect x="220" y="230" width="34" height="60" rx="15" fill="url(#kcyl)" stroke="#8e98a6"/><rect x="262" y="214" width="34" height="76" rx="15" fill="url(#kcyl)" stroke="#8e98a6"/>`:''}
+ ${turrets}
+ <rect x="198" y="316" width="504" height="${bl('defense')||1?512:390}" rx="10" fill="#15110e" stroke="#4a4139" stroke-width="2"/>
+ ${BLAY.map(room).join('')}
+ <text x="450" y="950" class="ks" text-anchor="middle">${here?'Docked at home':'Away from base'} · fuel store ${Math.floor(b.fuel)} · warehouse ${wareUsed()} / ${wareCap()}</text>
+ </svg>`}
+
+/* ---------- modal ---------- */
+function modal(t,x,opts,ex=''){mOpts=opts;$('#mex').innerHTML=ex;$('#mt').textContent=t;$('#mx').textContent=x;const fi=opts.findIndex(o=>!o.dis);$('#mo').innerHTML=opts.map((o,i)=>`<button class="${i===fi?'pri':''}${o.tag||o.why?' hastag':''}" data-a="m" data-i="${i}" ${o.dis?'disabled':''}>${o.l}${o.tag?`<span class="otag ${o.tag.k}">${o.tag.t}</span>`:''}${o.dis&&o.why?`<span class="otag why">${o.why}</span>`:''}</button>`).join('');$('#modal').hidden=false;$('#mo button')?.focus()}
+
+/* ---------- render ---------- */
+function bar(v,m){return`<div class="bar"><i style="width:${cl(v/m*100,0,100)}%"></i></div>`}
+function renderTop(){const nx=S.loans.length?Math.min(...S.loans.map(l=>l.next)):0;$('#shipname').textContent=S.name;$('#shipsub').textContent=`${CL().n}-class ${CL().role.toLowerCase()}`;$('#stats').innerHTML=[
+ ['Day',S.day],['Credits',fmt(S.cr)],['Debt',debt()>0?fmt(debt()):'None'],['Next payment',nx?'Day '+nx:'—'],
+ ['Cargo',used()+' / '+cap()],['Reaction mass',S.fuel+' / '+tank()]].map(([l,v],i)=>`<div class="st ${i===3?'hide-s':''}" data-c="${i}">${l}<b>${v}</b></div>`).join('')}
+function renderLog(){$('#log').innerHTML=S.log.slice().reverse().map(e=>`<div class="${e.k}"><span class="d">Day ${e.d}</span>${e.t}</div>`).join('')}
+function transitBox(){const t=S.trip;return`<div class="transit"><b>In transit to ${P(t.dest).n}</b><div class="mut">Day ${S.day-t.dep} of ${t.days} · ${t.g} g burn</div></div>`}
+function paneMarket(){const here=P(S.at),k=sel&&sel!==S.at&&!P(sel).site?known(sel):null;
+ if(here.site)return`<div class="where"><h2>${here.n}</h2><span class="mut">${atBase()?'Your base':'Unclaimed site'}</span></div><p class="mut">${atBase()?'No market here. The warehouse holds goods until you find a buyer elsewhere.':'Unregistered rock. Nothing to buy, nobody to sell to. See the Base tab.'}</p>`;
+ return`<div class="where"><h2 style="color:${here.site?'#d5dce5':FC[here.f]}">${here.n}</h2><span class="mut">${FN[here.f]}</span></div>
+ <p class="mut" style="margin:0 0 10px">${k?`Compare: ${P(sel).n} prices are <b>${k.age} day${k.age===1?'':'s'} old</b> (relay delay).`:'Pick a destination on the map to compare prices.'}</p>
+ <div class="scroll"><table><thead><tr><th>Good</th><th class="n">Hold</th><th class="n">Buy</th><th class="n">Sell</th>${k?'<th class="n">There</th>':''}<th></th></tr></thead><tbody>
+ ${GOODS.map(g=>{const c=S.cargo[g.id],b=buyP(S.at,g.id),s=sellP(S.at,g.id),th=k?Math.round(k.p[g.id]*.96):0,pm=polMul(S.at,g.id);
+  return`<tr><td><i class="gs" style="background:${GC[g.id]}"></i>${g.n}${pm>1.01?' <span class="tag" style="--tc:#ff5d73">war</span>':''}</td><td class="n">${c?`${c.q}<div class="mut">@${Math.round(c.cost)}</div>`:'—'}</td><td class="n">${b}</td><td class="n ${c?(s>=c.cost?'up':'dn'):''}">${s}</td>
+  ${k?`<td class="n ${th>b*1.12?'up':th<b?'dn':''}">${th}</td>`:''}
+  <td><div class="acts"><button class="sm" data-a="buy" data-g="${g.id}" data-n="1" ${busy?'disabled':''}>+1</button><button class="sm" data-a="buy" data-g="${g.id}" data-n="5" ${busy?'disabled':''}>+5</button><button class="sm" data-a="buy" data-g="${g.id}" data-n="999" ${busy?'disabled':''}>Max</button>${c?`<button class="sm" data-a="sell" data-g="${g.id}" data-n="999" ${busy?'disabled':''}>Sell all</button>`:''}</div></td></tr>`}).join('')}
+ </tbody></table></div>
+ <p class="mut">Green “There” means a likely margin at your destination. Buying here lifts the local price; selling depresses it.</p>`}
+const strict=c=>!!(c.rush||c.vip||['war','blockade','covert','charter'].includes(c.kind));
+const pname=id=>{const p=P(id),col=p.site?'#b8c0cc':FC[p.f];return`<span class="pl" style="color:${col}">${p.n}</span>`};
+function conCard(c,btn){const left=c.due-S.day;return`<div class="con"><div><b>${c.vip?'VIP passengers':`${c.q} × ${GD(c.g).n}`}</b>${c.vip?'<span class="tag" style="--tc:#ffcf6b">VIP</span>':''}${c.kind?`<span class="tag" style="--tc:${KIND_TAG[c.kind][1]}">${KIND_TAG[c.kind][0]}${c.iss?' · '+FN[c.iss]:''}</span>`:''}${c.rush?'<span class="tag rush">Rush</span>':''}${c.sealed?'<span class="tag seal">Sealed manifest</span>':''}${strict(c)?'<span class="tag" style="--tc:#ff7b72">No pay if late</span>':''}${c.reroute?`<span class="tag" style="--tc:#b49bff">Sold to ${FN[c.reroute]}</span>`:''}${c.hid?'<span class="tag" style="--tc:#5fd1a0">Hidden</span>':''}
+ <div class="mut">${c.vip?'Private passage · ':''}${pname(c.from)} → ${pname(c.to)} · due day ${c.due} (${left>=0?left+' days left':'late'})</div>${(()=>{if(S.trip)return'';if(c.to===S.at)return'';const pl=plan(P(c.to),1),arr=S.day+pl.days,ok=arr<=c.due;const fc=pl.fuel*P(S.at).fp,short=pl.fuel>S.fuel;return`<div class="eta ${ok?'ok':'no'}">ETA ${pl.days} d at 1 g · arrives day ${arr}${ok?'':' · too late at 1 g'} <span class="fu ${short?'no':''}">· ${pl.fuel} mass (~${fmt(fc)})${pl.fuel>tank()?' · exceeds tank':short?' · refuel first':''}</span></div>`})()}</div>
+ <div style="text-align:right"><b>${fmt(c.reward)}</b><div class="mut" style="font-size:12px">${strict(c)?'Nothing if late':fmt(Math.round(c.reward/2))+' if late'}</div>${!btn&&c.sealed&&hidCap()?`<div style="margin-top:4px"><button class="sm" data-a="hidecon" data-id="${c.id}" ${busy||(!c.hid&&hidUsed()+c.q>hidCap())?'disabled':''}>${c.hid?'Move out of hiding':'Hide in compartment'}</button></div>`:''}${!btn&&c.sealed?(c.sec?`<div style="margin-top:4px"><span class="tag" style="--tc:${c.sec.type==='legit'?'#5fd1a0':'#ff9a4d'}">${SEAL_T[c.sec.type]}${c.sec.tamper?' · seal broken':''}</span>${c.sec.type!=='legit'&&!c.reroute?`<div><button class="sm" data-a="sealopt" data-id="${c.id}" ${busy?'disabled':''}>Decide</button></div>`:''}</div>`:`<div><button class="sm" data-a="inspect" data-id="${c.id}" ${busy?'disabled':''}>Open crate</button></div>`):''}${btn?`<div><button class="sm" data-a="acc" data-id="${c.id}" ${busy||used()+c.q>cap()?'disabled':''}>Accept</button></div>`:''}</div></div>`}
+function paneContracts(){if(!S.board[S.at])genBoard(S.at);const b=S.board[S.at];
+ return`<h3 style="margin-top:0">Contract board at ${pname(S.at)}</h3>${b.list.length?b.list.map(c=>conCard(c,1)).join(''):'<p class="mut">Board’s empty. Check back in a few days.</p>'}
+ 
+ <h3>Aboard</h3>${S.con.length?S.con.map(c=>conCard(c,0)).join(''):'<p class="mut">No contract cargo aboard.</p>'}
+ ${hidCap()?`<h3>Hidden compartment · ${hidUsed()} / ${hidCap()}</h3><p class="mut" style="margin-top:0">Anything moved in here is far harder for customs and boarding teams to find. Sealed contracts can be hidden from the Aboard list above; trade goods here.</p>${Object.keys(S.cargo).length?`<table><thead><tr><th>Good</th><th class="n">Aboard</th><th class="n">Hidden</th><th></th></tr></thead><tbody>${Object.entries(S.cargo).map(([g,c])=>{const h=Math.min(c.h||0,c.q),o=normO(c),bad=Object.keys(o).filter(x=>FAC.some(f=>banned(f,x)));return`<tr><td><i class="gs" style="background:${GC[g]}"></i>${GD(g).n}${bad.length?` <span class="tag" style="--tc:#ff9a4d">${bad.map(x=>FN[x].split(' ')[0]).join('/')} origin</span>`:''}</td><td class="n">${c.q}</td><td class="n">${h}</td><td><div class="acts"><button class="sm" data-a="hidegood" data-g="${g}" data-n="999" ${busy||h>=c.q||hidUsed()>=hidCap()?'disabled':''}>Hide</button><button class="sm" data-a="hidegood" data-g="${g}" data-n="-999" ${busy||!h?'disabled':''}>Unhide</button></div></td></tr>`}).join('')}</tbody></table>`:'<p class="mut">No trade goods aboard.</p>'}`:''}
+ <details class="guide"><summary>How contracts work</summary><ul class="howto">
+ <li>Late deliveries pay half.</li>
+ <li>Some contracts pay nothing if late: rush jobs, VIP passage, war supply, blockade runs, covert deliveries and charters. They’re tagged <span class="tag" style="--tc:#ff7b72">No pay if late</span>.</li>
+ <li>Sealed cargo may not be what it seems. You can open a sealed crate from the Aboard list, and crates sometimes demand attention in flight. A skilled quartermaster or engineer can lift the seal without leaving a mark; otherwise the client will know you looked and dock your pay.</li>
+ <li>Ships with a hidden compartment can move sealed crates and trade goods inside. Hidden cargo is far harder for customs and boarding teams to find, but space is limited: 10 units for the module, 15 on a Holden.</li>
+ <li>What you find decides what you can do: jettison it, deliver it anyway, turn it in to the faction it was taken from, or alter course and sell it to their rivals. Each choice has consequences.</li>
+ <li>The ETA on each contract assumes a standard 1 g burn from here. Harder burns arrive sooner; check the Navigate tab for options.</li>
+ <li>On-time deliveries raise your standing with the destination’s faction. Priority, charter, war supply and reconstruction contracts raise standing with the faction that issued them.</li>
+ <li>Customs at Terran and Martian stations scan for sealed manifests. During an embargo, any faction will seize cargo bought at its enemy’s stations.</li></ul></details>`}
+function paneNav(){
+ if(!sel||sel===S.at)return`<h3 style="margin-top:0">Set a course</h3><div class="plist">${PORTS.filter(p=>p.id!==S.at).map(p=>({p,d:dist(S.at,p.id),pl:plan(p,1)})).sort((a,b)=>a.d-b.d).map(o=>`<button data-a="sel" data-id="${o.p.id}"><span><i class="dot" style="background:${S.base&&S.base.site===o.p.id?'#ff5d73':FC[o.p.f]}"></i><span style="color:${o.p.site?'#d5dce5':FC[o.p.f]}">${o.p.n}</span>${o.p.site?(S.base&&S.base.site===o.p.id?' · home':' · base site'):''}${refused(o.p.f)?' <span class="dn">· refused</span>':facState(o.p.f)==='war'?' <span style="color:#ff5d73">· war zone</span>':facState(o.p.f)==='embargo'?' <span style="color:#ff9a4d">· embargo</span>':''}</span><span class="mut">${o.d.toFixed(2)} AU · ${o.pl.days} d at 1 g</span></button>`).join('')}</div>
+ <button data-a="wait" ${busy?'disabled':''}>Wait one day here</button> <span class="mut">Orbits keep moving. Prices keep drifting.</span>`;
+ const p=P(sel),cons=S.con.filter(c=>c.to===sel);
+ return`<div class="where"><h2 style="color:${p.site?'#d5dce5':FC[p.f]}">${p.n}</h2><span class="mut">${FN[p.f]} · ${dist(S.at,sel).toFixed(2)} AU now</span></div>
+ ${cons.length?`<p class="mut">${cons.length} contract delivery due here.</p>`:''}${refused(p.f)?`<p class="dn">${FN[p.f]} has refused you docking rights. Improve your standing first.</p>`:''}${facState(p.f)==='war'?`<p style="color:#ff5d73">War zone. ${FN[p.f]} warships are stopping traffic${tierOf(p.f)===0?' and will fire on you':''}.</p>`:''}${contraband(p.f).length?`<p style="color:#ff9a4d">You are carrying cargo that counts as contraband at ${p.n} under the embargo.</p>`:''}
+ <table><thead><tr><th>Burn</th><th class="n">Days</th><th class="n">Mass</th><th class="n">Crew strain</th><th class="n">Arrive</th><th></th></tr></thead><tbody>
+ ${BURNS.map(b=>{const pl=plan(p,b.g),rated=b.g<=CL().maxg,ok=rated&&pl.fuel<=S.fuel&&!busy&&best('pilot')>0&&!refused(p.f);return`<tr><td>${b.n}<div class="mut">${b.g} g</div></td><td class="n">${pl.days}</td><td class="n ${pl.fuel>S.fuel?'dn':''}">${pl.fuel}</td><td class="n ${pl.strain>30?'dn':''}">${pl.strain?'−'+pl.strain:'none'}</td><td class="n">Day ${S.day+pl.days}</td><td>${rated?`<button class="sm ${b.g===1?'pri':''}" data-a="go" data-g="${b.g}" ${ok?'':'disabled'}>Burn</button>`:'<span class="mut" style="font-size:12px">Not rated</span>'}</td></tr>`}).join('')}
+ </tbody></table>
+ ${!best('pilot')?'<p class="dn">You have no pilot. Hire one in the Crew tab.</p>':''}
+ <p class="mut">Mass is reaction mass spent. Strain comes off crew condition; below 35, people start getting hurt.</p>
+ <button data-a="sel" data-id="">Back to station list</button>`}
+function paneShip(){const p=P(S.at),C=CL(),noSvc=p.site&&!atBase(),disc=atBase()?1-.2*bl('dock'):1,fp=Math.max(1,Math.round(p.fp*disc)),fuelCost=Math.max(0,tank()-S.fuel)*fp,rep=Math.max(1,Math.round(repRate()*disc)),hm=hullMax(),leave=atBase()&&bl('quarters')?0:1200;
+ return`<div class="fit"><div class="mut">${C.n}-class ${C.role.toLowerCase()}${C.tier==='salvage'?' · salvaged':''}</div><h3>${S.name}</h3><p style="margin:0 0 4px">${C.d}</p><p class="mut" style="margin:0;font-size:12px">${statLine(C)} · max ${C.maxg} g · trade-in ${fmt(shipVal())}</p></div>`+fitPanel()+`<div class="row"><span>Hull</span><span>${S.hull} / ${hm}</span></div>${bar(S.hull,hm)}
+ <div class="row"><span>Reaction mass</span><span>${S.fuel} / ${tank()}</span></div>${bar(S.fuel,tank())}
+ <div class="row"><span>Crew condition</span><span>${S.cond} / 100</span></div>${bar(S.cond,100)}
+ <div class="row"><span>Average crew morale</span><span>${avgM()} / 100</span></div>${bar(avgM(),100)}
+ <p class="mut">${S.crew.length} crew aboard, wages ${fmt(wages())} per day. Manage them in the Crew tab.</p>
+ <h3>${atBase()?'Base services':'Station services'}</h3>${noSvc?'<p class="mut">No services. Nobody lives here.</p>':''}<div class="svc">
+ <button data-a="svc" data-k="fuel" ${busy||noSvc||S.fuel>=tank()?'disabled':''}>Refuel<span>${fp} cr per unit · ${fmt(fuelCost)} to fill</span></button>
+ <button data-a="svc" data-k="repair" ${busy||noSvc||S.hull>=hm?'disabled':''}>Repair hull<span>${rep} cr per point${p.yard?' (shipyard rate)':''}</span></button>
+ <button data-a="svc" data-k="leave" ${busy||S.cr<leave?'disabled':''}>Shore leave<span>${leave?'1,200 cr':'Free at home'} · 2 days · morale and condition up</span></button></div>
+ ${yardPanel()}${claimsPanel()}${hangarPanel()}`}
+function fitPanel(){const yard=isYard(S.at);
+ if(!selSlot)return`<div class="fit"><h3>Ship layout</h3><p class="mut">Select a bay or hardpoint to inspect it or refit it. ${yard?`${P(S.at).n} has a shipyard.`:`Modules are fitted and removed at shipyards: ${YARDS}${S.base?', or at your base with a machine shop':''}.`}</p></div>`;
+ const sd=SLOT(selSlot),m=S.mods[selSlot];if(!sd){selSlot=null;return fitPanel()}
+ if(m){const v=MODS[m],block=(m==='pod'&&used()>cap()-15)||(m==='quarters'&&S.crew.length>berths()-2);
+  return`<div class="fit"><div class="mut">${sd.deck}</div><h3>${v.n}</h3><p>${v.d}</p><button data-a="rm" ${busy||!yard||block?'disabled':''}>Remove · refund ${fmt(v.c/2)}</button> <button data-a="slot" data-id="">Close</button>${block?`<p class="mut" style="margin-top:8px">${m==='pod'?'Unload cargo before removing this pod.':'Too many crew aboard to remove these berths.'}</p>`:''}${yard?'':`<p class="mut" style="margin-top:8px">Removal needs a shipyard: ${YARDS}.</p>`}</div>`}
+ return`<div class="fit"><div class="mut">${sd.deck} · empty</div><h3>Fit a ${KIND[sd.k]}</h3>${Object.entries(MODS).filter(([,v])=>v.k===sd.k).map(([id,v])=>{const dup=!v.multi&&has(id);
+  return`<div class="con"><div><b>${v.n}</b><div class="mut">${v.d}</div></div><div style="text-align:right"><b>${fmt(v.c)}</b><div><button class="sm" data-a="fit" data-m="${id}" ${busy||!yard||dup||S.cr<v.c?'disabled':''}>${dup?'Fitted':'Install'}</button></div></div></div>`}).join('')}
+  ${yard?'':`<p class="mut">No shipyard here. Install at ${YARDS}.</p>`}<button data-a="slot" data-id="">Close</button></div>`}
+const LEG_MAP=`<span><i class="dot" style="background:var(--T)"></i>Terran Concord</span><span><i class="dot" style="background:var(--M)"></i>Mars Directorate</span><span><i class="dot" style="background:var(--O)"></i>Outer Reach Union</span><span><i class="dot" style="background:#b8c0cc;border-radius:1px;transform:rotate(45deg)"></i>Base site</span><span><i class="dot" style="background:none;border:1.5px dashed #ff9a4d"></i>Embargo</span><span><i class="dot" style="background:none;border:1.5px dotted #ff5d73"></i>War zone</span><span>Tap a station to plot a course</span>`;
+const LEG_BASE=`<span>Tap a room to see it in the Base tab</span><span>Bare rock = not built yet</span>`;
+const LEG_SHIP=`<span><i class="dot" style="background:#7d93a8;border-radius:2px"></i>Trade cargo</span><span><i class="dot" style="background:#ff5d73;border-radius:2px"></i>Contract cargo</span>${Object.values(ROLES).map(r=>`<span><i class="dot" style="background:${r.c}"></i>${r.n}</span>`).join('')}<span>Tap a bay to fit a module</span>`;
+function crewCard(c,cand){const t=TRAITS[c.trait],q=c.quest;
+ return`<div class="crewc">${avatar(c,56)}<div><div class="cn"><b>${c.n}</b>${pips(c.s)}</div>
+ <div class="mut"><span style="color:${ROLES[c.role].c}">${ROLES[c.role].n}</span> · ${t.n} · from ${P(c.home).n}</div>
+ ${cand?`<div class="mut">${t.d}</div>`:`<div class="mrow"><span class="mut">Morale</span><div class="bar sm"><i style="width:${c.morale}%;background:${c.morale<25?'var(--bad)':c.morale<50?'var(--O)':'var(--orb)'}"></i></div><span class="mut">${c.morale}</span></div><div class="mut" style="font-size:12px">${t.d}</div>`}
+ ${q?`<div class="quest">${q.type==='visit'?`Wants to visit ${P(q.to).n}`:`Needs ${q.q} ${GD(q.g).n} delivered to ${P(q.to).n}`} by day ${q.due} · ${q.due>=S.day?(q.due-S.day)+' days left':'overdue'}</div>`:''}</div>
+ <div class="ca"><div class="mut" style="white-space:nowrap">${fmt(wage(c))} / day</div>
+ ${cand?`<button class="sm pri" data-a="hire" data-id="${c.id}" ${busy||S.crew.length>=berths()||S.cr<feeOf(c)?'disabled':''}>Hire · ${fmt(feeOf(c))}</button>`:`<button class="sm" data-a="bonus" data-id="${c.id}" ${busy||S.cr<500?'disabled':''}>Bonus 500 cr</button><button class="sm" data-a="fire" data-id="${c.id}" ${busy?'disabled':''}>Dismiss</button>`}</div></div>`}
+function paneCrew(){if(!S.hire[S.at])genHire(S.at);const h=S.hire[S.at];
+ return`<div class="where"><h2>Crew</h2><span class="mut">${S.crew.length} / ${berths()} berths · ${fmt(wages())} per day</span></div>
+ <div class="row"><span>Crew condition (shared)</span><span>${S.cond} / 100</span></div>${bar(S.cond,100)}
+ ${!best('pilot')?'<p class="dn">No pilot aboard. Nobody flies until you hire one.</p>':''}
+ ${capCard()}${S.crew.map(c=>crewCard(c,false)).join('')||'<p class="mut">Nobody aboard but you.</p>'}
+ <h3>Hiring at ${P(S.at).n}</h3>${h.list.length?h.list.map(c=>crewCard(c,true)).join(''):'<p class="mut">Nobody on the hiring board. Spacers drift through every few days.</p>'}
+ ${S.crew.length>=berths()?`<p class="mut">All berths are full.${has('quarters')?'':' Fit Extra quarters in a crew bay for 2 more.'}</p>`:''}
+ <details class="guide"><summary>What each role does</summary>${Object.values(ROLES).map(r=>`<div class="row" style="margin:8px 0"><span style="white-space:nowrap"><i class="dot" style="background:${r.c}"></i>${r.n}</span><span class="mut" style="text-align:right">${r.d}</span></div>`).join('')}<p class="mut">Only the best rating in each role counts. Anyone under 15 morale may sign off at the next dock. Doing favours for crew raises morale and ratings.</p></details>`}
+const shipPrice=k=>Math.round(CLASSES[k].price*(tierOf(P(S.at).f)===4?.9:1));
+function yardPanel(){if(!P(S.at).yard)return'';const tv=shipVal(),list=Object.entries(CLASSES).filter(([k,c])=>k!==S.cls&&(c.tier==='start'||(c.yards&&c.yards.includes(S.at))));
+ return`<h3>Shipyard</h3><p class="mut">Trade-in value on your ${CL().n}: ${fmt(tv)}. Modules transfer to matching bays; anything that won’t fit is sold at half price. Larger hulls: ${Object.values(CLASSES).filter(c=>c.yards).map(c=>`${c.n} at ${c.yards.map(y=>P(y).n).join(' or ')}`).join(' · ')}.</p>`+
+ list.map(([k,c])=>{const net=shipPrice(k)-tv,why=swapBlock(k);return`<div class="con"><div><b>${c.n}</b> <span class="mut">${c.role}</span><div class="mut" style="font-size:12px">${statLine(c)}</div><div class="mut" style="font-size:12px">${c.d}</div>${why?`<div class="dn" style="font-size:12px">${why}</div>`:''}</div>
+ <div style="text-align:right"><b>${fmt(shipPrice(k))}</b>${shipPrice(k)<c.price?'<div class="up" style="font-size:12px">Allied discount</div>':''}<div class="mut" style="font-size:12px">${net>=0?fmt(net)+' after trade-in':fmt(-net)+' back to you'}</div><div class="acts" style="margin-top:4px"><button class="sm pri" data-a="buyship" data-c="${k}" ${busy||why||S.cr<net?'disabled':''}>Buy</button>${!why&&net>S.cr?`<button class="sm" data-a="finship" data-c="${k}" ${busy?'disabled':''}>Finance</button>`:''}</div></div></div>`}).join('')}
+function claimsPanel(){if(!S.claims.length)return'';const yard=isYard(S.at),hang=atBase()&&S.base.hangar.length<bl('hangar');
+ return`<h3>Salvage claims</h3>`+S.claims.map((c,i)=>{const C=CLASSES[c.cls],why=swapBlock(c.cls);return`<div class="con"><div><b>${c.name}</b> <span class="mut">${C.n}-class ${C.role.toLowerCase()}</span><div class="mut" style="font-size:12px">${statLine(C)}</div><div class="mut" style="font-size:12px">${C.d}</div>${why?`<div class="dn" style="font-size:12px">${why}</div>`:''}</div>
+ <div class="acts">${yard?`<button class="sm pri" data-a="flyclaim" data-i="${i}" ${busy||why?'disabled':''}>Fly her · sell yours for ${fmt(shipVal())}</button>`:''}${hang?`<button class="sm" data-a="hclaim" data-i="${i}">Berth in hangar</button>`:''}${!yard&&!hang?'<span class="mut" style="font-size:12px">Switch ships at a shipyard</span>':''}</div></div>`}).join('')}
+function hangarPanel(){if(!S.base||!bl('hangar'))return'';const here=atBase();
+ return`<h3>Hangar at ${P(S.base.site).n} · ${S.base.hangar.length} / ${bl('hangar')}</h3>${S.base.hangar.length?S.base.hangar.map((e,i)=>{const C=CLASSES[e.cls],why=swapBlock(e.cls);return`<div class="con"><div><b>${e.name}</b> <span class="mut">${C.n}-class ${C.role.toLowerCase()}</span><div class="mut" style="font-size:12px">${statLine(C)}</div>${why&&here?`<div class="dn" style="font-size:12px">${why}</div>`:''}</div><div class="acts">${here?`<button class="sm pri" data-a="hswap" data-i="${i}" ${busy||why?'disabled':''}>Swap ships</button><button class="sm" data-a="hsell" data-i="${i}">Sell · ${fmt(shipVal(e.cls))}</button>`:'<span class="mut" style="font-size:12px">At your base</span>'}</div></div>`}).join(''):'<p class="mut">Empty. Berth salvage here instead of selling your own ship.</p>'}`}
+function paneFin(){const here=banksHere();
+ return`<div class="where"><h2>Finance</h2><span class="mut">Total debt ${fmt(debt())}</span></div>
+ ${S.loans.length?S.loans.map(l=>{const B=BANKS[l.bank];return`<div class="con"><div><b>${B.n}</b><div class="mut">${fmt(l.p)} owed · ${(l.rate*100).toFixed(2)}% a month · ${fmt(l.pay)} due day ${l.next}${l.missed?` · <span class="dn">${l.missed} missed</span>`:''}</div>${l.why?`<div class="mut" style="font-size:12px">${l.why}</div>`:''}</div><div class="acts"><button class="sm" data-a="lpay" data-id="${l.id}" data-n="5000" ${busy||S.cr<=0?'disabled':''}>Pay 5,000</button><button class="sm" data-a="lpay" data-id="${l.id}" data-n="0" ${busy||S.cr<l.p?'disabled':''}>Pay off</button></div></div>`}).join(''):'<p class="mut">No outstanding notes.</p>'}
+ <h3>Lenders at ${P(S.at).n}</h3>
+ ${here.map(b=>{const B=BANKS[b],t=bTier(b),can=canBorrow(b),tn=['Denied','Standard','Preferred','Prime'][t+1];
+  return`<div class="con"><div><b>${B.n}</b><div class="mut">${B.f?`${FN[B.f]} standing ${S.rep[B.f]>0?'+':''}${S.rep[B.f]} · ${tn} terms`:'Unlicensed lender · debts recovered by contract enforcers'}</div><div class="mut" style="font-size:12px">${t<0?'Application denied. Your standing with this faction is too low.':`${(B.rate[Math.max(0,t)]*100).toFixed(2)}% a month · up to ${fmt(B.max[Math.max(0,t)])} · ${fmt(can)} available`}</div></div>
+  <div class="acts">${[10000,25000,50000,100000,250000].filter(a=>a<=can).map(a=>`<button class="sm" data-a="borrow" data-b="${b}" data-n="${a}" ${busy?'disabled':''}>+${a/1000}k</button>`).join('')||'<span class="mut">—</span>'}</div></div>`}).join('')}
+ <details class="guide"><summary>Lending terms</summary><p class="mut">Faction banks set terms by your standing: standard from 0, preferred from +5, prime from +15. Branches operate at Luna (Terran Concord), Mars and Eros (Mars Directorate), and Ceres, Vesta, Pallas and Ganymede (Outer Reach). Each on-time payment improves your standing with the lender’s faction by 1. A missed payment costs 4 standing and a 1,500 cr late fee. Three consecutive missed payments on any note and the lender files a lien and takes the ship. Blackline will lend to anyone, anywhere, and recovers its debts in person.</p></details>`}
+function paneBase(){
+ if(!S.base){const sites=PORTS.filter(p=>p.site);return`<div class="where"><h2>Home base</h2></div><p class="mut" style="margin-top:0">File a claim on one unregistered rock and build a base of operations. Claims are exclusive: once you file, the other sites go to other parties and open as free ports within weeks.</p>`+
+  sites.map(p=>{const here=S.at===p.id;return`<div class="con"><div><b>${p.n}</b><div class="mut">${dist(S.at,p.id).toFixed(2)} AU away · ${PERKS[p.perk]}</div></div><div style="text-align:right"><b>${fmt(p.claim)}</b><div>${here?`<button class="sm pri" data-a="claim" ${busy||S.cr<p.claim?'disabled':''}>File claim</button>`:`<button class="sm" data-a="navto" data-id="${p.id}">Plot course</button>`}</div></div></div>`}).join('')+'<p class="mut">Dock at a site to file. Claims are cash only. Upkeep starts at 2,000 cr per 30 days and rises with every module.</p>'}
+ const b=S.base,p=P(b.site),here=atBase();
+ let h=`<div class="where"><h2>${p.n} base</h2><span class="mut">${PERKS[p.perk]}</span></div><p class="mut" style="margin-top:0">Upkeep ${fmt(upkeep())} due day ${b.next}${bl('trade')?` · trade office earns ${fmt(tradeInc(bl('trade')))} a day`:''}.${here?'':` Construction and cargo transfers require docking at ${p.n}.`}</p>`;
+ if(here&&bl('refine'))h+=`<div class="con"><div><b>Refinery store</b><div class="mut">${Math.floor(b.fuel)} reaction mass ready</div></div><button class="sm pri" data-a="bfuel" ${b.fuel<1||S.fuel>=tank()?'disabled':''}>Take on fuel</button></div>`;
+ if(here&&bl('ware'))h+=`<h3>Warehouse · ${wareUsed()} / ${wareCap()}</h3><table><thead><tr><th>Good</th><th class="n">Ship</th><th class="n">Stored</th><th></th></tr></thead><tbody>${GOODS.filter(g=>S.cargo[g.id]||b.ware[g.id]).map(g=>`<tr><td>${g.n}</td><td class="n">${S.cargo[g.id]?S.cargo[g.id].q:0}</td><td class="n">${b.ware[g.id]?b.ware[g.id].q:0}</td><td><div class="acts"><button class="sm" data-a="bstore" data-g="${g.id}" ${!S.cargo[g.id]||wareUsed()>=wareCap()?'disabled':''}>Store</button><button class="sm" data-a="bload" data-g="${g.id}" ${!b.ware[g.id]||used()>=cap()?'disabled':''}>Load</button></div></td></tr>`).join('')||'<tr><td colspan="4" class="mut">Nothing aboard or stored.</td></tr>'}</tbody></table>`;
+ h+=`<h3>Modules</h3>`+Object.entries(BMODS).map(([k,m])=>{const l=bl(k),max=l>=m.max,c=bCost(k);return`<div class="con${selB===k?' selc':''}"><div><b>${m.n}</b> <span class="mut">${l?'Level '+l+(m.max>1?' of '+m.max:''):'Not built'}</span><div class="mut" style="font-size:12px">${m.d(Math.max(1,l))}${!max&&l?` Next level: ${m.d(l+1)}`:''}</div></div>
+ <div style="text-align:right">${max?'<span class="mut">Max level</span>':`<b>${fmt(c)}</b><div><button class="sm ${l?'':'pri'}" data-a="bbuild" data-id="${k}" ${!here||busy||S.cr<c?'disabled':''}>${l?'Upgrade':'Build'}</button></div>`}</div></div>`}).join('');
+ return h}
+
+function relSVG(){const N={T:[90,62],M:[330,62],O:[210,232]};let e='';
+ for(const k of PAIRS){const[a,b]=PN[k],s=stage(k),c=STG[s].c,t=Math.round(S.pol.p[k].t),[x1,y1]=N[a],[x2,y2]=N[b],mx=(x1+x2)/2,my=(y1+y2)/2,w=2+t/18;
+  e+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${c}" stroke-width="${w.toFixed(1)}" ${s==='embargo'?'stroke-dasharray="10 6"':s==='war'?'stroke-dasharray="3 5" class="warl"':''} stroke-linecap="round" opacity=".9"/>
+  <rect x="${mx-52}" y="${my-17}" width="104" height="34" rx="8" fill="#0f1620" stroke="${c}"/><text x="${mx}" y="${my-2}" text-anchor="middle" class="rl" fill="${c}">${STG[s].n}</text><text x="${mx}" y="${my+12}" text-anchor="middle" class="rs">tension ${t}</text>`}
+ const nodes=FAC.map(f=>{const[x,y]=N[f],ti=TIERS[tierOf(f)];return`<circle cx="${x}" cy="${y}" r="34" fill="#0f1620" stroke="${FC[f]}" stroke-width="3"/><circle cx="${x}" cy="${y}" r="26" fill="${FC[f]}" opacity=".18"/><text x="${x}" y="${y+5}" text-anchor="middle" class="rn" fill="${FC[f]}">${f==='T'?'TC':f==='M'?'MD':'OR'}</text><text x="${x}" y="${f==='O'?y+52:y-44}" text-anchor="middle" class="rs" fill="${ti.c}">${ti.n} · ${S.rep[f]>0?'+':''}${S.rep[f]}</text>`}).join('');
+ return`<svg viewBox="0 0 420 300" class="relsvg" role="img" aria-label="Relations between the three factions">${e}${nodes}</svg>`}
+function paneFac(){const P_=S.pol,sit=[];
+ if(P_.war){const k=P_.war.k;sit.push({c:STG.war.c,h:`War: ${FN[PN[k][0]]} vs ${FN[PN[k][1]]}`,d:`Their space is a war zone. Warships inspect every manifest, and fire on ships whose standing is hostile. Frontline prices for food, medical supplies and machinery are way up. Ends in roughly ${Math.max(1,P_.war.end-S.day)} days unless it doesn’t.`})}
+ for(const k of PAIRS){const s=stage(k),A=FN[PN[k][0]],B=FN[PN[k][1]];if(s==='embargo')sit.push({c:STG.embargo.c,h:`Embargo: ${A} and ${B}`,d:'Cargo bought at one side’s stations is contraband at the other’s. Blockade runs are on the boards. Free ports trade with anyone.'});
+  if(s==='strained')sit.push({c:STG.strained.c,h:`Strained: ${A} and ${B}`,d:'Envoys recalled. Covert contracts may appear for those willing to make things worse.'});
+  if(s==='cease')sit.push({c:STG.cease.c,h:`Ceasefire: ${A} and ${B}`,d:`Truce holds for about ${S.pol.p[k].cease-S.day} more days. Reconstruction contracts pay well.`})}
+ if(P_.crisis)sit.push({c:'#f0c45a',h:'Intelligence brief',d:`Relations between ${FN[PN[P_.crisis.k][0]]} and ${FN[PN[P_.crisis.k][1]]} are deteriorating fast. Expect escalation.`});
+ return`<div class="where"><h2>Factions</h2><span class="mut">Day ${S.day}</span></div>${relSVG()}
+ <h3>Situation</h3>${sit.length?sit.map(x=>`<div class="sit" style="--sc:${x.c}"><b>${x.h}</b><div class="mut">${x.d}</div></div>`).join(''):'<p class="mut">All quiet. Trade flows freely between the three powers. For now.</p>'}
+ <h3>Your standing</h3>${FAC.map(f=>{const ti=TIERS[tierOf(f)];return`<div class="con"><div><b style="color:${FC[f]}">${FN[f]}</b><div class="mut" style="font-size:12px">${ti.d}</div></div><div style="text-align:right"><span class="chip" style="--cc:${ti.c}">${ti.n}</span><div class="mut" style="margin-top:4px">${S.rep[f]>0?'+':''}${S.rep[f]}</div></div></div>`}).join('')}
+ <details class="guide"><summary>How politics works</summary><p class="mut">Each pair of factions has a tension level from 0 to 100: Calm below 30, Strained from 30, Embargo from 60, Open conflict from 85. Incidents push tension up; time pulls it back toward calm. A major crisis brews roughly every hundred days. Wars end in a ceasefire.</p><p class="mut">You can push things along. Blockade runs and especially covert deliveries raise tension between the issuer and the target; deliver enough and you can start a war. War supply runs raise your standing with one side and cost you with the other.</p><p class="mut">Standing tiers: Hostile at −15 or below, Unfriendly from −14, Neutral from −4, Trusted from +5, Allied from +15. Cargo remembers where you bought it. Storing goods at your own base re-papers them as independent.</p></details>`}
+
+function render(){renderTop();renderLog();
+ const bv=tab==='base'&&!!S.base,sv=tab==='ship'||bv;cv.hidden=sv;$('.fig').classList.toggle('tall',sv);$('#shipview').hidden=!sv;if(sv)$('#shipview').innerHTML=bv?baseSVG():shipSVG();$('#legend').innerHTML=tab==='ship'?LEG_SHIP:bv?LEG_BASE:LEG_MAP;
+ for(const b of document.querySelectorAll('#tabs button'))b.classList.toggle('on',b.dataset.t===tab);
+ const body={market:paneMarket,contracts:paneContracts,nav:paneNav,ship:paneShip,crew:paneCrew,fin:paneFin,base:paneBase,fac:paneFac}[tab]();$('aside').style.setProperty('--ta',{market:'#f0c45a',contracts:'#6fd3f0',nav:'#8fb4ff',ship:'#ff6b81',crew:'#5fd1a0',fin:'#4fd1c5',base:'#ff9a4d',fac:'#b49bff'}[tab]);
+ $('#pane').innerHTML=(S.trip?transitBox():'')+body;draw()}
+
+/* ---------- map ---------- */
+const cv=$('#map'),cx=cv.getContext('2d');
+const STARS=Array.from({length:160},()=>[Math.random(),Math.random(),Math.random()*1.2+.2]);
+const BELT=Array.from({length:420},()=>[rnd(2.1,3.3),rnd(0,Math.PI*2),Math.random()]);
+function draw(){if(!S||cv.hidden)return;const W=cv.clientWidth,H=cv.clientHeight,dpr=window.devicePixelRatio||1;if(W<80||H<80)return;
+ if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(H*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr)}
+ cx.setTransform(dpr,0,0,dpr,0,0);cx.clearRect(0,0,W,H);
+ const D=busy?animDay:S.day,R=Math.min(W,H)/2-30,ox=W/2,oy=H/2;
+ const sc=r=>Math.sqrt(r/10)*R,M=(x,y)=>{const r=Math.hypot(x,y),k=r?sc(r)/r:0;return[ox+x*k,oy+y*k]};
+ for(const[s,t,z]of STARS){cx.fillStyle=`rgba(220,230,255,${z*.35})`;cx.fillRect(s*W,t*H,z,z)}
+ const g=cx.createRadialGradient(ox,oy,0,ox,oy,26);g.addColorStop(0,'#fff6d8');g.addColorStop(.3,'#ffd27a');g.addColorStop(1,'rgba(255,170,60,0)');cx.fillStyle=g;cx.beginPath();cx.arc(ox,oy,26,0,7);cx.fill();
+ cx.strokeStyle='rgba(95,143,163,.35)';cx.lineWidth=1;for(const r of[...new Set(PORTS.map(p=>p.r))]){cx.beginPath();cx.arc(ox,oy,sc(r),0,7);cx.stroke()}
+ for(const[r,a,z]of BELT){const an=a+D*0.004/Math.pow(r,1.5);const[x,y]=M(r*Math.cos(an),r*Math.sin(an));cx.fillStyle=`rgba(180,170,150,${.15+z*.25})`;cx.fillRect(x,y,1.2,1.2)}
+ const line=(f,t,col,dash)=>{cx.strokeStyle=col;cx.setLineDash(dash);cx.lineWidth=1.5;cx.beginPath();for(let i=0;i<=40;i++){const u=i/40,[x,y]=M(f.x+(t.x-f.x)*u,f.y+(t.y-f.y)*u);i?cx.lineTo(x,y):cx.moveTo(x,y)}cx.stroke();cx.setLineDash([])};
+ let ship,head=0,flame=false;
+ if(S.trip){const t=S.trip,u=cl((D-t.dep)/t.days,0,1),s=u<.5?2*u*u:1-2*(1-u)*(1-u);line(t.f,t.t,'rgba(255,93,115,.6)',[5,5]);
+  const p={x:t.f.x+(t.t.x-t.f.x)*s,y:t.f.y+(t.t.y-t.f.y)*s};ship=M(p.x,p.y);const a=M(t.f.x,t.f.y),b=M(t.t.x,t.t.y);head=Math.atan2(b[1]-a[1],b[0]-a[0]);if(u>=.5)head+=Math.PI;flame=true}
+ else{const p=pos(P(S.at),S.day);ship=M(p.x,p.y);
+  if(sel&&sel!==S.at){const pl=plan(P(sel),1);line(pl.from,pl.to,'rgba(232,235,240,.45)',[4,6]);const[gx,gy]=M(pl.to.x,pl.to.y);cx.strokeStyle='rgba(232,235,240,.5)';cx.beginPath();cx.arc(gx,gy,7,0,7);cx.stroke();cx.fillStyle='#8e98a6';cx.font='11px Inter';cx.fillText('intercept · day '+(S.day+pl.days),gx+10,gy+14);const a=M(pl.from.x,pl.from.y);head=Math.atan2(gy-a[1],gx-a[0])}}
+ hits=[];cx.font='500 12px Inter';
+ for(const p of PORTS){const q=pos(p,D),[x,y]=M(q.x,q.y);hits.push({id:p.id,x,y});
+  if(p.id===sel){cx.strokeStyle='#ff5d73';cx.lineWidth=2;cx.beginPath();cx.arc(x,y,10,0,7);cx.stroke()}
+  const fs=facState(p.f);if(fs){cx.strokeStyle=fs==='war'?'#ff5d73':'#ff9a4d';cx.lineWidth=1.6;cx.setLineDash(fs==='war'?[3,3]:[6,4]);cx.beginPath();cx.arc(x,y,14,0,7);cx.stroke();cx.setLineDash([])}
+  if(refused(p.f)){cx.strokeStyle='#ff5d73';cx.lineWidth=2;cx.beginPath();cx.moveTo(x-5,y+9);cx.lineTo(x+5,y+19);cx.moveTo(x+5,y+9);cx.lineTo(x-5,y+19);cx.stroke()}
+  const home=S.base&&S.base.site===p.id;if(p.site){const r=p.id===S.at&&!S.trip?7:5.5;cx.fillStyle=home?'#ff5d73':'rgba(184,192,204,.85)';cx.beginPath();cx.moveTo(x,y-r);cx.lineTo(x+r,y);cx.lineTo(x,y+r);cx.lineTo(x-r,y);cx.closePath();cx.fill()}else{cx.fillStyle=FC[p.f];cx.beginPath();cx.arc(x,y,p.id===S.at&&!S.trip?6:4.5,0,7);cx.fill()}
+  const w=cx.measureText(p.n).width,lx=x+w+14>W?x-w-10:x+9;cx.fillStyle='rgba(14,18,23,.7)';cx.fillRect(lx-3,y-17,w+6,15);cx.fillStyle='#e8ebf0';cx.fillText(p.n,lx,y-6)}
+ cx.save();cx.translate(ship[0],ship[1]);cx.rotate(head);
+ if(flame){cx.fillStyle='rgba(255,93,115,.85)';cx.beginPath();cx.moveTo(-6,-2.5);cx.lineTo(-16-Math.random()*5,0);cx.lineTo(-6,2.5);cx.fill()}
+ cx.fillStyle='#fff';cx.beginPath();cx.moveTo(8,0);cx.lineTo(-6,-5);cx.lineTo(-3,0);cx.lineTo(-6,5);cx.closePath();cx.fill();cx.restore()}
+const mapRO=new ResizeObserver(draw);mapRO.observe(cv);
+cv.addEventListener('click',e=>{if(busy)return;const r=cv.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;let best=null,bd=22;
+ for(const h of hits){const d=Math.hypot(h.x-x,h.y-y);if(d<bd){bd=d;best=h.id}}
+ if(best){sel=best===S.at?null:best;if(sel)tab=tab==='market'?'market':'nav';render()}});
+
+/* ---------- input ---------- */
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;const d=b.dataset;if(d.a!=='sfx'&&d.a!=='go')sfx('click');
+ switch(d.a){
+  case'm':{$('#modal').hidden=true;const f=mOpts[+d.i]?.f;f&&f();break}
+  case'tab':tab=d.t;render();break;
+  case'buy':buy(d.g,+d.n);break;case'sell':sell(d.g,+d.n);break;
+  case'acc':accept(d.id);break;
+  case'sel':sel=d.id||null;render();break;
+  case'go':depart(sel,+d.g);break;
+  case'wait':wait();break;
+  case'svc':svc(d.k);break;
+  case'slot':selSlot=d.id&&d.id!==selSlot?d.id:null;render();break;
+  case'fit':fitMod(d.m);break;case'capsk':{const c=S.cap;if(c.pts>0&&c.sk[d.k]<5){c.sk[d.k]++;c.pts--;log(`Captain ${c.n}: ${CSK[d.k].n} raised to ${c.sk[d.k]}.`,'good');save();render()}break}
+  case'sfx':{sfxOn=!sfxOn;try{localStorage.setItem('trade-sfx',sfxOn?'on':'off')}catch(e){}sfxIcon();sfx('click');break}case'ng':ngAct(d.k,d.v);break;case'capname':{const v=($('#capname').value||'').replace(/[<>&"']/g,'').trim().slice(0,28);if(v){S.cap.n=v;log(`Captain’s name entered in the registry: ${v}.`);save();render()}break}case'hidecon':hideCon(d.id);break;case'hidegood':hideGood(d.g,+d.n);break;case'inspect':inspect(d.id);break;case'sealopt':{const c=S.con.find(x=>x.id===d.id);if(c&&c.sec)modal(`Sealed cargo: ${SEAL_T[c.sec.type]}`,sealText(c),sealChoices(c,()=>{save();render()}));break}case'buyship':buyShip(d.c);break;case'finship':finShip(d.c);break;case'flyclaim':flyClaim(+d.i);break;case'hclaim':hangarClaim(+d.i);break;case'hswap':hangarSwap(+d.i);break;case'hsell':hangarSell(+d.i);break;
+  case'borrow':borrow(d.b,+d.n);break;case'lpay':lpay(d.id,+d.n);break;case'claim':claimBase();break;case'bbuild':bbuild(d.id);break;case'bstore':bstore(d.g);break;case'bload':bload(d.g);break;case'bfuel':bfuel();break;
+  case'bsel':selB=d.id===selB?null:d.id;render();break;case'navto':sel=d.id;tab='nav';render();break;case'hire':hire(d.id);break;case'fire':fire(d.id);break;case'bonus':bonus(d.id);break;case'rm':unfit();break;
+  case'settings':openSettings();break;case'opt':optAct(d.k,d.v);break}});
+document.addEventListener('input',e=>{if(e.target.id==='optvol'){OPT.vol=+e.target.value;saveOpt();const m=e.target.nextElementSibling;if(m)m.textContent=`Volume ${Math.round(OPT.vol*100)}%`;if(MG)MG.gain.value=OPT.vol*1.4}});
+document.addEventListener('change',e=>{if(e.target.id==='optvol')sfx('coin')});
+
+document.addEventListener('keydown',e=>{const t=e.target;if((e.key==='Enter'||e.key===' ')&&t.matches&&t.matches('g[data-a]')){e.preventDefault();const id=t.dataset.id;t.dispatchEvent(new MouseEvent('click',{bubbles:true}));const n=document.querySelector(`g[data-id="${id}"]`);n&&n.focus()}});
+sfxIcon();if(load()){animDay=S.day;render();if(S.over)modal('Registry closed','This run has ended.',[{l:'New game',f:newGame}],capLog(false))}else newGame();
+}
+</script>
+</body></html>
